@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>concept-zipper design choices</title>
+<link rel="stylesheet" href="/_kit/decide.css">
+<script src="/_kit/boot.js"></script>
+<script type="module" src="/_kit/decide.mjs"></script>
+<meta name="hc-libs" content="mermaid">
+<style>
+  body { max-width: 78rem; }
+  .wide { overflow-x: auto; margin: .75rem 0; }
+  .wide table { min-width: 60rem; font-size: .9em; }
+  .wide th, .wide td { vertical-align: top; }
+  .wide td:first-child { min-width: 13rem; }
+  .ask { margin: .75rem 0 2.5rem; padding: .9rem 1rem; border: 1px solid var(--hc-line); border-radius: 8px; background: var(--hc-card); }
+  .ask p { margin: 0 0 .6rem; }
+  .ask textarea { width: 100%; box-sizing: border-box; margin-top: .6rem; }
+  .ask button { margin: 0 .4rem .4rem 0; }
+  .rec { color: var(--hc-good); font-weight: 600; }
+  .rej { color: var(--hc-bad); font-weight: 600; }
+  .origin { color: var(--hc-muted); }
+  .lede { max-width: 52rem; }
+</style>
+</head>
+<body>
+<div id="decide-offline" style="position:sticky;top:0;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;padding:.6rem .9rem;border-radius:6px;margin-bottom:1rem;font:14px system-ui">
+  <strong>html-channel server is not running</strong>: your answers won't be saved.
+  Start it with <code>html-channel serve</code> in the project; this notice then disappears on its own.
+</div>
+
+<h1>concept-zipper: design choices</h1>
+
+<div class="lede">
+<p><strong>Eight choices decide the design; each has a recommendation you can override.</strong>
+Every table scores all candidates on the same dimensions, and the last column says where the candidate came from.
+An unanswered question stays open: I won't assume its recommendation.</p>
+</div>
+
+<h2>What every candidate shares</h2>
+<div class="lede">
+<p><strong>These points follow from the frame and the spikes, so no candidate varies them.</strong> Use the notes at the end to object to any of them.</p>
+<ul>
+  <li>The viewer page never changes between rounds: any change to its HTML reloads the tab. <span class="origin">Origin: spike 1.</span></li>
+  <li>The map is a data file beside the page; the viewer polls it and merges new versions in place. <span class="origin">Origin: spike 1.</span></li>
+  <li>Position (node, format, detail) lives in the URL hash; unsent drafts are kept in the browser's storage, because a reload loses them. <span class="origin">Origin: spec (hash); spike 1 (draft lost); storage is my inference.</span></li>
+  <li>The viewer renders Mermaid through the kit's <code>ready_BANG_()</code> with its own unique ids, and reports late render failures itself. <span class="origin">Origin: spike 4.</span></li>
+  <li>The session agent is the only generator: no API key, no pipeline script. <span class="origin">Origin: your frame answers.</span></li>
+  <li>html-channel's channel event text gets its quoting fixed, whatever else is chosen. <span class="origin">Origin: spike 3; cause read in <code>mcp.clj:70-71</code>.</span></li>
+</ul>
+</div>
+
+<h2>The loop, with the recommended choices</h2>
+<pre data-viz="mermaid">
+sequenceDiagram
+  participant R as Reader
+  participant V as Viewer page
+  participant H as html-channel
+  participant A as Session agent
+  participant C as concept-zipper CLI
+  A->>C: new map atlas-crdts
+  C->>H: copies viewer, writes map.json
+  A->>C: apply skeleton patch
+  A->>H: ask_human
+  R->>V: opens the URL, navigates
+  A->>C: apply fill patches from subagents
+  V->>V: polls map.json, merges, keeps position
+  R->>V: expand this node
+  V->>H: record deeper req-7
+  H->>A: ask_human returns req-7
+  A->>C: apply patch resolving req-7
+  V->>V: polls map.json, shows new children
+  A->>H: ask_human again
+</pre>
+
+<h2>1. How the viewer reaches the page</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>html-channel change</th><th>Works offline</th><th>Old maps after a viewer upgrade</th><th>Reload risk</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Copy into the map's directory.</strong> A concept-zipper command copies the viewer files beside the map. <span class="rec">Recommended</span></td>
+  <td>None</td><td>Yes</td><td>Each map keeps the viewer it was made with, until the command is run again</td><td>Only when the viewer is upgraded on purpose</td>
+  <td class="origin">Research: a session directory serves subdirectories; symlinks out of it return 404</td></tr>
+<tr><td><strong>B. Mounted external kit.</strong> html-channel serves registered kits at a path such as <code>/_x/concept-zipper/</code>.</td>
+  <td>New: a kit registry and one route</td><td>Yes</td><td>Every map gets the new viewer at once, so the data format must stay backward compatible</td><td>None: the page is a fixed stub</td>
+  <td class="origin">My inference, modelled on html-channel's roots registry</td></tr>
+<tr><td><strong>C. CDN.</strong> The page loads the viewer from jsDelivr at a pinned version.</td>
+  <td>None</td><td>No</td><td>Pinned per map; an upgrade edits the page</td><td>Every upgrade reloads; every viewer change needs a published release</td>
+  <td class="origin">html-channel's CONVENTION (CDN at an exact version); untested for this repo</td></tr>
+<tr><td><strong>D. Built into html-channel.</strong> The viewer becomes a kit feature like statecharts. <span class="rej">Conflicts with your frame</span></td>
+  <td>Large: html-channel owns the viewer</td><td>Yes</td><td>Every map at once</td><td>None</td>
+  <td class="origin">html-channel's own pattern (explorable, statechart); your frame asks for a separate repo</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Which way does the viewer reach the page?</strong> I recommend A: it needs no html-channel change, so the loop works first; B can follow once two kits exist.</p>
+  <button data-decision="assets" data-choice="A-copy">A. Copy</button>
+  <button data-decision="assets" data-choice="B-mount">B. Mounted kit</button>
+  <button data-decision="assets" data-choice="C-cdn">C. CDN</button>
+  <button data-decision="assets" data-choice="D-builtin">D. Built in</button>
+  <button data-clear="assets">Clear</button>
+  <textarea rows="2" data-decision="assets-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>2. How requests reach the agent</h2>
+<p class="lede">With a page that never changes revision, Done stays done, served requests can't be told from new ones outside one <code>ask_human</code> process, and html-channel's hint tells the agent to rewrite the page.</p>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>html-channel change</th><th>Stale Done</th><th>Served versus new</th><th>Channel wake-up</th><th>"Rewrite the page" hint</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. The map is the cursor.</strong> Every request is a Deeper target with a unique id (<code>req-7</code>), its content saved under that id. The viewer never uses Done. Each patch records the request ids it resolves. <span class="rec">Recommended</span></td>
+  <td>None</td><td>Can't occur: Done is never recorded</td><td>The agent compares targets with the ids resolved in the map; this survives restarts</td><td>Works for interactive sessions; the event lists all targets and the agent filters them</td><td>Still shown; the atlas instructions must override it, and the agent may follow it anyway</td>
+  <td class="origin">Spikes 1 and 3 (frictions); the spec's <code>resolve</code> op; the unique-id idea is my inference</td></tr>
+<tr><td><strong>B. A "live" page kind in html-channel.</strong> A meta tag marks the page; for such pages html-channel's hints say "update the data", and it tracks served targets itself.</td>
+  <td>Moderate: hints, channel instructions, a persisted cursor</td><td>Handled by html-channel</td><td>Handled by html-channel</td><td>Events name only new targets</td><td>Replaced for live pages</td>
+  <td class="origin">My inference, modelled on <code>hc-kind=explorable</code></td></tr>
+<tr><td><strong>C. concept-zipper's own wait command.</strong> A CLI command reads <code>decisions.jsonl</code> with its own cursor and blocks until a request arrives.</td>
+  <td>None</td><td>Can't occur: <code>ask_human</code> is not used</td><td>Cursor kept in a file</td><td>None: the agent must be blocked in a shell call, which times out after 10 minutes</td><td>Never shown</td>
+  <td class="origin">Research: <code>decisions.jsonl</code> is an append-only file; html-channel's CLI path</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How do requests reach the agent?</strong> I recommend A, and moving to B if a real session is seen rewriting the page despite the instructions.</p>
+  <button data-decision="requests" data-choice="A-map-cursor">A. Map is the cursor</button>
+  <button data-decision="requests" data-choice="B-live-kind">B. Live page kind</button>
+  <button data-decision="requests" data-choice="C-own-wait">C. Own wait command</button>
+  <button data-clear="requests">Clear</button>
+  <textarea rows="2" data-decision="requests-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>3. Where a map lives</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Reopen in a later conversation</th><th>Find earlier maps</th><th>Read with no agent</th><th>html-channel change</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. A named session per map.</strong> <code>ai/html-channel/atlas-&lt;slug&gt;/</code> holds the viewer, the map and the decisions. <span class="rec">Recommended</span></td>
+  <td>Yes: <code>channel_setup</code> with that session name</td><td>List the <code>atlas-</code> directories; html-channel's index page also lists them</td><td>Yes, with <code>html-channel serve</code></td><td>None</td>
+  <td class="origin">Research and spikes 1 and 3: named sessions were served and addressed</td></tr>
+<tr><td><strong>B. A separate root.</strong> Maps live in <code>ai/atlas/&lt;slug&gt;/</code>, apart from decision pages.</td>
+  <td>Only if the agent's html-channel process serves a second root</td><td>One clean directory</td><td>Yes, with <code>html-channel serve --root ai/atlas</code></td><td>Needed: the MCP process handles one root, so <code>ask_human</code> can't wait on a second</td>
+  <td class="origin">My inference from html-channel's <code>--root</code> option</td></tr>
+<tr><td><strong>C. Canonical map elsewhere, published per conversation.</strong> <code>ai/atlas/&lt;slug&gt;/map.json</code> is copied into each conversation's session and written back.</td>
+  <td>Yes, after publishing</td><td>One clean directory</td><td>Only a previously published copy</td><td>None</td>
+  <td class="origin">My inference; two copies must be kept in sync</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Where does a map live?</strong> I recommend A: one directory per map, addressable by name, with nothing to sync.</p>
+  <button data-decision="home" data-choice="A-named-session">A. Named session</button>
+  <button data-decision="home" data-choice="B-own-root">B. Separate root</button>
+  <button data-decision="home" data-choice="C-publish">C. Canonical plus published copy</button>
+  <button data-clear="home">Clear</button>
+  <textarea rows="2" data-decision="home-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>4. How the agent changes the map</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Agent output per round</th><th>Checked before the reader sees it</th><th>Atomic write</th><th>Reader's annotations safe</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Rewrite the whole <code>map.json</code>.</strong></td>
+  <td>The whole map: 80 KB took 294 s in spike 2</td><td>No, unless a check is run afterwards</td><td>Not guaranteed: the viewer may read a half-written file (my inference)</td><td>No: the agent can drop them</td>
+  <td class="origin">The simplest form; costs from spike 2</td></tr>
+<tr><td><strong>B. Patch file, applied by the CLI.</strong> The agent writes operations; <code>concept-zipper apply</code> checks them against the design rules, merges, bumps the version and writes atomically. <span class="rec">Recommended</span></td>
+  <td>Only the change: 13 KB for 4 nodes took 52 s</td><td>Yes: a bad patch is refused with errors the agent can fix</td><td>Yes</td><td>Yes: the command refuses operations on them</td>
+  <td class="origin">The spec's patch format; spike 1's atomic write; spike 2's timings</td></tr>
+<tr><td><strong>C. Patch files, applied by the viewer.</strong> The viewer fetches numbered patch files and folds them over a base map.</td>
+  <td>Only the change</td><td>Only in the browser, after the fact</td><td>Each file can still be read half-written</td><td>Yes, enforced in the viewer</td>
+  <td class="origin">My inference, from event-log designs</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How does the agent change the map?</strong> I recommend B: the one place that can enforce the design rules before the reader sees the result.</p>
+  <button data-decision="patch" data-choice="A-rewrite">A. Rewrite the map</button>
+  <button data-decision="patch" data-choice="B-cli-apply">B. Patch via CLI</button>
+  <button data-decision="patch" data-choice="C-viewer-apply">C. Patch via viewer</button>
+  <button data-clear="patch">Clear</button>
+  <textarea rows="2" data-decision="patch-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>5. How the first map is built</h2>
+<p class="lede">Two of your principles pull apart here: "grow where the questions are" favours a small start, and "do the work up front, so every move feels instant" favours a full one.</p>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Time to first view</th><th>Time to the full map</th><th>Consistency across branches</th><th>Usage</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. One agent, one write.</strong></td>
+  <td>294 s</td><td>294 s</td><td>One author</td><td>One agent</td>
+  <td class="origin">Spike 2, run A</td></tr>
+<tr><td><strong>B. Skeleton, then parallel fills, viewer open from the skeleton.</strong> The reader browses gists while subagents fill the top levels. <span class="rec">Recommended</span></td>
+  <td>About 70 s (the skeleton)</td><td>166 s</td><td>Shared skeleton and glossary; not measured</td><td>Five agents; three of spike 2's agents ended on the 5-hour limit</td>
+  <td class="origin">Spike 2, run B; opening on the skeleton combines it with spike 1 and has not been run</td></tr>
+<tr><td><strong>C. Small seed, grown on demand.</strong> A two-level skeleton with only the root filled; everything else arrives by request.</td>
+  <td>Under 60 s (estimated from 11–14 s per node)</td><td>Never complete; about 52 s per expansion</td><td>The session agent holds the whole map in context</td><td>Lowest</td>
+  <td class="origin">Motivation principle 9; timing extrapolated from spike 2</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How is the first map built?</strong> I recommend B: the shortest wait before the reader can move, and the first three levels instant soon after.</p>
+  <button data-decision="first-map" data-choice="A-single">A. One agent</button>
+  <button data-decision="first-map" data-choice="B-skeleton-parallel">B. Skeleton then parallel</button>
+  <button data-decision="first-map" data-choice="C-seed">C. Small seed</button>
+  <button data-clear="first-map">Clear</button>
+  <textarea rows="2" data-decision="first-map-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>6. When the reader's input goes to the agent</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Wait for an expansion</th><th>Agent turns</th><th>Reader's control over sending</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Everything at once.</strong> Each annotation is sent when it is made.</td>
+  <td>About 52 s</td><td>One per annotation</td><td>None: a half-formed question is already sent</td>
+  <td class="origin">My inference, the opposite end from the spec</td></tr>
+<tr><td><strong>B. Batch only.</strong> Annotations queue until "Send round".</td>
+  <td>Until the reader sends, plus the whole batch</td><td>One per round</td><td>Full</td>
+  <td class="origin">The initial spec</td></tr>
+<tr><td><strong>C. Mixed.</strong> Expand and re-represent go at once; questions, flags and comments queue until "Send round". <span class="rec">Recommended</span></td>
+  <td>About 52 s</td><td>One per expand, one per round</td><td>Full for written input, none needed for one-click requests</td>
+  <td class="origin">Your answer 3 in the frame, combined with the spec</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>When does input go to the agent?</strong> I recommend C: a one-click request has nothing to revise, and written input does.</p>
+  <button data-decision="rounds" data-choice="A-immediate">A. Everything at once</button>
+  <button data-decision="rounds" data-choice="B-batch">B. Batch only</button>
+  <button data-decision="rounds" data-choice="C-mixed">C. Mixed</button>
+  <button data-clear="rounds">Clear</button>
+  <textarea rows="2" data-decision="rounds-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>7. Where <code>#atlas</code> and its instructions live</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>ai-behaviors change</th><th>Install</th><th>Instructions versioned with the viewer</th><th>Usable without ai-behaviors</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Behavior in ai-behaviors, instructions in concept-zipper.</strong> A short <code>#atlas</code> prompt points at an <code>ATLAS.md</code> that concept-zipper ships and its CLI prints. <span class="rec">Recommended</span></td>
+  <td>One new behavior directory</td><td>Both projects</td><td>Yes</td><td>Yes, through a concept-zipper skill</td>
+  <td class="origin">The existing pattern: <code>#explorable</code> points at <code>EXPLORABLE.md</code>; your frame ("ai-behavior wraps it")</td></tr>
+<tr><td><strong>B. Behavior shipped by concept-zipper.</strong> Its installer puts <code>atlas</code> into <code>~/.config/ai-behaviors/behaviors/</code>.</td>
+  <td>None</td><td>concept-zipper only, when ai-behaviors is present</td><td>Yes</td><td>Yes, through a concept-zipper skill</td>
+  <td class="origin">Research: the hook reads a user behaviors directory</td></tr>
+<tr><td><strong>C. Everything in the prompt.</strong> The behavior carries the full instructions. <span class="rej">Breaks a constraint</span></td>
+  <td>One large behavior</td><td>ai-behaviors only</td><td>No: two repos drift</td><td>No</td>
+  <td class="origin">Listed for completeness; the frame requires the prompt to stay small</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Where do <code>#atlas</code> and its instructions live?</strong> I recommend A, matching how <code>#explorable</code> and <code>#statecharts</code> already work.</p>
+  <button data-decision="behavior" data-choice="A-in-ai-behaviors">A. In ai-behaviors</button>
+  <button data-decision="behavior" data-choice="B-shipped-by-cz">B. Shipped by concept-zipper</button>
+  <button data-decision="behavior" data-choice="C-all-in-prompt">C. All in the prompt</button>
+  <button data-clear="behavior">Clear</button>
+  <textarea rows="2" data-decision="behavior-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>8. What concept-zipper is built with</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Build step</th><th>Matches html-channel</th><th>Install</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Babashka CLI, squint-compiled viewer.</strong> <span class="rec">Recommended</span></td>
+  <td>Yes for the viewer, with outputs committed</td><td>Fully: same languages, same build, same install</td><td><code>bbin install</code></td>
+  <td class="origin">html-channel's own stack, read in its <code>bb.edn</code></td></tr>
+<tr><td><strong>B. Babashka CLI, plain JavaScript viewer.</strong></td>
+  <td>None</td><td>CLI yes, viewer no</td><td><code>bbin install</code></td>
+  <td class="origin">My inference: the viewer's state logic is small enough to go without a build</td></tr>
+<tr><td><strong>C. Node CLI, plain JavaScript viewer.</strong></td>
+  <td>None</td><td>No</td><td><code>npm</code>; adds Node as a requirement, which html-channel avoids</td>
+  <td class="origin">My inference: one language for the patch logic in both CLI and viewer</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>What is concept-zipper built with?</strong> I recommend A with low confidence: it matches your other tool, and the choice is mostly your preference.</p>
+  <button data-decision="stack" data-choice="A-bb-squint">A. Babashka and squint</button>
+  <button data-decision="stack" data-choice="B-bb-plain-js">B. Babashka and plain JS</button>
+  <button data-decision="stack" data-choice="C-node">C. Node</button>
+  <button data-clear="stack">Clear</button>
+  <textarea rows="2" data-decision="stack-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>Anything else</h2>
+<div class="ask">
+  <p>Objections to the shared points, missing candidates, or choices I didn't ask about.</p>
+  <textarea rows="4" data-decision="notes" placeholder="Notes"></textarea>
+</div>
+
+<script>document.addEventListener("click",e=>{const c=e.target.closest("[data-clear]"),b=e.target.closest("button[data-choice].chosen:not([data-decision=status])"),id=c?c.dataset.clear:b?.dataset.decision;if(id){e.stopPropagation();htmlChannel.record(id,null)}},true)</script>
+
+<button data-decision="status" data-choice="done">Done</button>
+</body>
+</html>

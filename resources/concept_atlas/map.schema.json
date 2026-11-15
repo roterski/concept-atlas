@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/roterski/concept-atlas/map.schema.json",
+  "title": "concept-atlas map",
+  "description": "A concept map as concept-atlas writes it to map.json. The command's own checks (concept-atlas check) go further: this schema fixes the shape.",
+  "type": "object",
+  "required": ["concept", "audience", "goal", "version", "status", "root", "glossary", "nodes", "resolved"],
+  "properties": {
+    "concept": { "type": "string" },
+    "audience": { "type": "string" },
+    "goal": { "type": "string" },
+    "version": { "type": "integer", "minimum": 0 },
+    "status": { "enum": ["filling", "ready"] },
+    "root": { "type": ["string", "null"], "description": "Id of the root node; null while the map has no node." },
+    "glossary": { "type": "object", "additionalProperties": { "type": "string" } },
+    "nodes": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9]+(\\.[a-z0-9]+)*$" },
+      "additionalProperties": { "$ref": "#/$defs/node" }
+    },
+    "resolved": {
+      "type": "object",
+      "description": "Each served request, by its id.",
+      "additionalProperties": { "$ref": "#/$defs/resolution" }
+    }
+  },
+  "$defs": {
+    "node": {
+      "type": "object",
+      "required": ["title", "gist", "edgeType", "children", "childOrder"],
+      "properties": {
+        "title": { "type": "string", "minLength": 1 },
+        "gist": { "type": "string", "minLength": 1, "description": "At most 15 words." },
+        "edgeType": { "enum": ["root", "part-of", "kind-of", "how-step"] },
+        "children": { "type": "array", "items": { "type": "string" }, "maxItems": 6 },
+        "childOrder": { "enum": ["sequence", "causal", "importance"] },
+        "summary": { "type": "string", "minLength": 1, "description": "Present once the node is filled." },
+        "representations": {
+          "type": "object",
+          "propertyNames": { "enum": ["explanation", "analogy", "diagram", "example", "check", "formal", "contrast"] },
+          "additionalProperties": { "$ref": "#/$defs/representation" }
+        },
+        "qa": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["q", "a", "format"],
+            "properties": { "q": { "type": "string" }, "a": { "type": "string" }, "format": { "enum": ["html", "markdown"] } }
+          }
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["to", "type"],
+            "properties": {
+              "to": { "type": "string" },
+              "type": { "enum": ["prerequisite", "is-a", "part-of", "causes", "contrasts-with", "example-of"] }
+            }
+          }
+        },
+        "changed": { "type": "integer", "description": "The map version that last touched this node." },
+        "revised": {
+          "type": "object",
+          "required": ["note", "at"],
+          "properties": { "note": { "type": "string" }, "at": { "type": "string" } }
+        }
+      },
+      "additionalProperties": false
+    },
+    "representation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["status", "format", "body"],
+          "properties": {
+            "status": { "const": "ready" },
+            "format": { "enum": ["html", "markdown"] },
+            "body": { "type": "string", "minLength": 1 }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": ["status"],
+          "properties": { "status": { "const": "stub" } }
+        }
+      ]
+    },
+    "resolution": {
+      "type": "object",
+      "required": ["request", "by", "at"],
+      "properties": {
+        "request": {
+          "type": "object",
+          "description": "The reader's request, verbatim.",
+          "required": ["type"],
+          "properties": {
+            "type": { "enum": ["expand", "rerepresent", "question", "flag", "end"] },
+            "node": { "type": "string" },
+            "kind": { "type": "string" },
+            "text": { "type": "string" }
+          }
+        },
+        "by": { "type": "array", "items": { "type": "string" }, "description": "\"<node>\" or \"<node>#<kind>\": what answered it." },
+        "note": { "type": "string" },
+        "at": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,37 @@
+{"page":"atlas-design","id":"assets","value":"A-copy","at":"2026-11-13T23:53:07.917Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"requests","value":"A-map-cursor","at":"2026-11-13T23:56:24.443Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"home","value":"A-named-session","at":"2026-11-13T23:57:30.046Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"patch","value":"B-cli-apply","at":"2026-11-13T23:57:58.050Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"first-map","value":"B-skeleton-parallel","at":"2026-11-13T23:58:12.946Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"rounds","value":"C-mixed","at":"2026-11-13T23:58:45.196Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"rounds","value":null,"at":"2026-11-13T23:58:45.680Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"rounds","value":"C-mixed","at":"2026-11-13T23:58:46.671Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"behavior","value":"A-in-ai-behaviors","at":"2026-11-13T23:59:50.454Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"stack","value":"A-bb-squint","at":"2026-11-14T00:00:02.079Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"status","value":"done","at":"2026-11-14T00:00:05.887Z","session":"8b057d1a","rev":1}
+{"page":"atlas-design","id":"notes","value":"ok, there's a mismatch between concept-zipper and atlas tag - it comes from the fact that the project was initially named concept-atlas but I've renamed it to concept-zipper - let's rename atlas tag and ATLAS.md to zipper and ZIPPER.md","at":"2026-11-14T02:27:53.806Z","session":"8b057d1a","rev":1}
+{"page":"atlas-requests","id":"requests2","value":"B-own-wait","at":"2026-11-14T04:18:56.365Z","session":"8b057d1a","rev":1}
+{"page":"atlas-requests","id":"record","value":"A-all-deeper","at":"2026-11-14T04:19:38.162Z","session":"8b057d1a","rev":1}
+{"page":"atlas-requests","id":"end","value":"C-either-timeout","at":"2026-11-14T04:19:59.388Z","session":"8b057d1a","rev":1}
+{"page":"atlas-requests","id":"filling","value":"A-queue","at":"2026-11-14T04:20:17.458Z","session":"8b057d1a","rev":1}
+{"page":"atlas-requests","id":"with-html","value":"A-with-html","at":"2026-11-14T04:20:50.258Z","session":"8b057d1a","rev":1}
+{"page":"atlas-requests","id":"status","value":"done","at":"2026-11-14T04:20:53.180Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"q-body-note","value":"C (especially when used with html ai-behavior tag) + A markdown as a fallback","at":"2026-11-14T12:47:24.430Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"q-body","value":"C-html","at":"2026-11-14T12:47:24.505Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"q-words","value":"A-copied-on-resolve","at":"2026-11-14T12:47:54.872Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"q-scope","value":"A-infer","at":"2026-11-14T12:49:15.942Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"q-idle","value":"30","at":"2026-11-14T12:49:34.183Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-1","value":"accept","at":"2026-11-14T12:49:44.821Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-2","value":"accept","at":"2026-11-14T12:49:50.182Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-3","value":"accept","at":"2026-11-14T12:49:53.499Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-4","value":"accept","at":"2026-11-14T12:49:56.299Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-5","value":"accept","at":"2026-11-14T12:49:57.775Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-5","value":"change","at":"2026-11-14T12:50:03.724Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-3","value":"change","at":"2026-11-14T12:50:52.599Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"q-body-note","value":"C (especially when used with html ai-behavior tag) + markdown as a fallback","at":"2026-11-14T12:51:06.186Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-3","value":"accept","at":"2026-11-14T12:51:06.286Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-5","value":"accept","at":"2026-11-14T12:51:09.190Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-6","value":"accept","at":"2026-11-14T12:51:10.590Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-7","value":"accept","at":"2026-11-14T12:51:13.549Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"sec-8","value":"accept","at":"2026-11-14T12:51:15.999Z","session":"8b057d1a","rev":1}
+{"page":"atlas-spec","id":"status","value":"done","at":"2026-11-14T12:51:23.699Z","session":"8b057d1a","rev":1}

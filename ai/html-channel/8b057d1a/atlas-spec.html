@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>concept-zipper spec, milestone 1</title>
+<link rel="stylesheet" href="/_kit/decide.css">
+<script src="/_kit/boot.js"></script>
+<script type="module" src="/_kit/decide.mjs"></script>
+<style>
+  body { max-width: 80rem; }
+  .wide { overflow-x: auto; margin: .75rem 0; }
+  .wide table { min-width: 64rem; font-size: .9em; }
+  .wide th, .wide td { vertical-align: top; }
+  .wide td:nth-child(1) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .wide td:nth-child(2) { min-width: 20rem; }
+  .wide td:nth-child(3) { white-space: nowrap; font-weight: 600; }
+  .ask { margin: .75rem 0 2.5rem; padding: .9rem 1rem; border: 1px solid var(--hc-line); border-radius: 8px; background: var(--hc-card); }
+  .ask p { margin: 0 0 .6rem; }
+  .ask textarea { width: 100%; box-sizing: border-box; margin-top: .6rem; }
+  .ask button { margin: 0 .4rem .4rem 0; }
+  .rec { color: var(--hc-good); font-weight: 600; }
+  .basis { color: var(--hc-muted); }
+  .lede { max-width: 54rem; }
+</style>
+</head>
+<body>
+<div id="decide-offline" style="position:sticky;top:0;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;padding:.6rem .9rem;border-radius:6px;margin-bottom:1rem;font:14px system-ui">
+  <strong>html-channel server is not running</strong>: your answers won't be saved.
+  Start it with <code>html-channel serve</code> in the project; this notice then disappears on its own.
+</div>
+
+<h1>concept-zipper spec: milestone 1, the working loop</h1>
+
+<div class="lede">
+<p><strong>This is a draft for you to refine: eight numbered sections, four open questions, and one accept-or-change control per section.</strong>
+Every item has a level (MUST, SHOULD, MAY, WONT), a condition that shows it is done, and the basis it rests on.
+A section or question you leave blank stays open.</p>
+<p><strong>Goal.</strong> A session agent tagged <code>#atlas #html</code> builds a concept map, the reader explores it in a fixed viewer served by html-channel, and the map grows from the reader's requests, in this conversation or a later one.</p>
+<p><strong>Basis labels.</strong> "Chosen" means you chose it in a design page. "Spike N" and "tested" mean observed in a run. "Spec" means the initial spec. "Inferred" means my own inference, not yet run.</p>
+</div>
+
+<h2>Open questions</h2>
+
+<h3>Q1. What format is a representation's body?</h3>
+<div class="wide"><table>
+<thead><tr><th>Option</th><th>What the agent writes</th><th>Level of risk</th><th>Viewer work</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>Markdown, with fenced <code>mermaid</code> and <code>math</code> blocks. <span class="rec">Recommended</span></td><td>Low: rendered through a sanitizer</td><td>One pinned Markdown library plus a sanitizer, loaded from a CDN</td><td class="basis">Inferred: agents write Markdown by default; the spec's diagram and formal kinds need blocks inside prose</td></tr>
+<tr><td>B</td><td>Plain text paragraphs; diagrams only in the diagram kind</td><td>Lowest</td><td>None</td><td class="basis">Inferred: the simplest form; no code blocks, lists or emphasis</td></tr>
+<tr><td>C</td><td>HTML</td><td>Highest: agent-written markup in the page</td><td>A sanitizer</td><td class="basis">Inferred: the most expressive; the initial spec says the agent never writes HTML</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Which body format?</strong></p>
+  <button data-decision="q-body" data-choice="A-markdown">A. Markdown</button>
+  <button data-decision="q-body" data-choice="B-plain">B. Plain text</button>
+  <button data-decision="q-body" data-choice="C-html">C. HTML</button>
+  <button data-clear="q-body">Clear</button>
+  <textarea rows="2" data-decision="q-body-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h3>Q2. Where do the reader's own words live?</h3>
+<p class="lede">html-channel stores every request in the session's <code>decisions.jsonl</code>. The initial spec stores annotations on the node.</p>
+<div class="wide"><table>
+<thead><tr><th>Option</th><th>Rule</th><th>Map readable without <code>decisions.jsonl</code></th><th>Copies to keep consistent</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>The <code>resolve</code> operation copies the request, verbatim, into the map beside what answered it. <span class="rec">Recommended</span></td><td>Yes, for resolved requests</td><td>Two, written once and never edited</td><td class="basis">Inferred, from your aim that a map can be handed to someone else</td></tr>
+<tr><td>B</td><td>Requests stay only in the decisions; the map records ids</td><td>No</td><td>One</td><td class="basis">Inferred: the least duplication</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Where do the reader's words live?</strong></p>
+  <button data-decision="q-words" data-choice="A-copied-on-resolve">A. Copied on resolve</button>
+  <button data-decision="q-words" data-choice="B-decisions-only">B. Decisions only</button>
+  <button data-clear="q-words">Clear</button>
+  <textarea rows="2" data-decision="q-words-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h3>Q3. How is a standalone map scoped?</h3>
+<p class="lede">The initial spec asks two or three questions first: the concept, what the reader knows, what they want to be able to do. As a modifier on another mode, the mode's output is the source and nothing is asked.</p>
+<div class="wide"><table>
+<thead><tr><th>Option</th><th>Rule</th><th>Time before the map starts</th><th>Risk of a mis-aimed map</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>A</td><td>The agent infers audience and goal from the prompt and the conversation, states them in the map's header, and builds. The reader corrects them with a request. <span class="rec">Recommended</span></td><td>None</td><td>Some; a wrong guess costs a rebuild</td><td class="basis">Inferred, from "working loop first"</td></tr>
+<tr><td>B</td><td>The agent asks in chat, then builds</td><td>One exchange</td><td>Low</td><td class="basis">Spec, pipeline step 1</td></tr>
+<tr><td>C</td><td>The agent asks on an html-channel decision page, then builds</td><td>One page round</td><td>Low</td><td class="basis">Inferred, from <code>#html</code>'s rule that questions go on a page</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How is a standalone map scoped?</strong></p>
+  <button data-decision="q-scope" data-choice="A-infer">A. Infer and state</button>
+  <button data-decision="q-scope" data-choice="B-chat">B. Ask in chat</button>
+  <button data-decision="q-scope" data-choice="C-page">C. Ask on a page</button>
+  <button data-clear="q-scope">Clear</button>
+  <textarea rows="2" data-decision="q-scope-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h3>Q4. How long may a wait sit idle before it exits?</h3>
+<div class="ask">
+  <p><strong>Idle timeout for <code>concept-zipper wait</code>.</strong> I suggest 30 minutes: long enough to read a branch, short enough that no process outlives an abandoned evening. Basis: inferred; nothing measured.</p>
+  <button data-decision="q-idle" data-choice="15">15 min</button>
+  <button data-decision="q-idle" data-choice="30">30 min</button>
+  <button data-decision="q-idle" data-choice="60">60 min</button>
+  <button data-clear="q-idle">Clear</button>
+  <textarea rows="2" data-decision="q-idle-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>1. Map format</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>1.1</td><td>One file, <code>map.json</code>, holds the whole map: <code>concept</code>, <code>audience</code>, <code>goal</code>, <code>version</code> (integer), <code>status</code> (<code>filling</code> or <code>ready</code>), <code>root</code>, <code>glossary</code>, <code>nodes</code>, <code>resolved</code>.</td><td>MUST</td><td>The shipped JSON schema accepts the example map and rejects a map missing any of these fields</td><td class="basis">Spec; <code>status</code> and <code>resolved</code> chosen in design</td></tr>
+<tr><td>1.2</td><td>A node has <code>title</code>, <code>gist</code>, <code>edgeType</code>, <code>children</code>, <code>childOrder</code>; and, once filled, <code>summary</code> and <code>representations</code>.</td><td>MUST</td><td>The schema rejects a node without the first five</td><td class="basis">Spec; spike 2 produced this shape</td></tr>
+<tr><td>1.2.1</td><td>Node ids are dotted paths from the root (<code>r.2.3</code>); a node's parent is its id minus the last segment.</td><td>MUST</td><td><code>apply</code> refuses an <code>addNode</code> whose id does not extend its parent's</td><td class="basis">Spike 2 used this scheme</td></tr>
+<tr><td>1.2.2</td><td>A node may carry <code>qa</code> (question and answer pairs) and <code>links</code> (typed cross-links).</td><td>SHOULD</td><td>The schema accepts both; the viewer shows <code>qa</code></td><td class="basis">Spec</td></tr>
+<tr><td>1.3</td><td>Representation kinds: <code>explanation</code>, <code>analogy</code>, <code>diagram</code>, <code>example</code>, <code>check</code>. Each has <code>status</code> (<code>ready</code> or <code>stub</code>) and <code>body</code>.</td><td>MUST</td><td>The viewer shows a chip for each kind present on a node</td><td class="basis">Spec, version 0.1 list</td></tr>
+<tr><td>1.3.1</td><td>Kinds <code>formal</code> and <code>contrast</code>.</td><td>SHOULD</td><td>The schema and viewer accept them</td><td class="basis">Spec</td></tr>
+<tr><td>1.3.2</td><td>Kinds the agent names itself.</td><td>WONT</td><td>The schema rejects an unknown kind</td><td class="basis">Spec, open question; deferred</td></tr>
+<tr><td>1.4</td><td><code>resolved</code> maps each served request id to what changed (node ids, representation kinds) and when.</td><td>MUST</td><td>After a patch with a <code>resolve</code> operation, the id appears there with its targets</td><td class="basis">Chosen: the map is the cursor</td></tr>
+<tr><td>1.5</td><td>An example map ships with the repo and is the test fixture.</td><td>MUST</td><td><code>concept-zipper check</code> on it reports nothing</td><td class="basis">Inferred, from html-channel's worked examples</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 1, map format.</strong></p>
+  <button data-decision="sec-1" data-choice="accept">Accept</button>
+  <button data-decision="sec-1" data-choice="change">Change</button>
+  <button data-clear="sec-1">Clear</button>
+  <textarea rows="2" data-decision="sec-1-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>2. The <code>concept-zipper</code> command</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>2.1</td><td><code>new &lt;slug&gt;</code> creates <code>&lt;root&gt;/atlas-&lt;slug&gt;/</code>, copies the viewer into it, writes an empty map (<code>version</code> 0, <code>status</code> <code>filling</code>), and prints the directory and URL.</td><td>MUST</td><td>The printed URL passes <code>html-channel check</code> with no errors</td><td class="basis">Chosen: copy, named session</td></tr>
+<tr><td>2.1.1</td><td><code>new</code> refuses a slug that already exists.</td><td>MUST</td><td>A second <code>new</code> with the same slug exits 1 and changes nothing</td><td class="basis">Inferred</td></tr>
+<tr><td>2.2</td><td><code>apply &lt;slug&gt; &lt;patch&gt;</code> checks a patch, merges it, raises <code>version</code> by one, and writes <code>map.json</code> atomically.</td><td>MUST</td><td>A reader polling every 50 ms during 100 applies never gets invalid JSON</td><td class="basis">Chosen; spike 1 wrote atomically</td></tr>
+<tr><td>2.2.1</td><td>Operations: <code>addNode</code>, <code>fill</code>, <code>setRep</code>, <code>addQA</code>, <code>addLink</code>, <code>revise</code>, <code>setStatus</code>, <code>setGlossary</code>, <code>resolve</code>.</td><td>MUST</td><td>A unit test applies each operation and reads the result back</td><td class="basis">Spec; <code>fill</code> from spike 2; <code>setStatus</code> inferred</td></tr>
+<tr><td>2.2.2</td><td>Structural operations: split a node, add an intermediate level, move a node.</td><td>WONT</td><td><code>apply</code> rejects them as unknown</td><td class="basis">Spec lists them as optional; deferred</td></tr>
+<tr><td>2.2.3</td><td>A refused patch changes nothing, exits 1, and prints each problem as JSON with the operation's index.</td><td>MUST</td><td>After a patch with one bad operation among five, <code>map.json</code> is byte-identical</td><td class="basis">Chosen: checked before the reader sees it</td></tr>
+<tr><td>2.2.4</td><td>Refused: an unknown node or parent, a duplicate id, a gist over 15 words, an unknown kind, a seventh child.</td><td>MUST</td><td>One unit test per rule</td><td class="basis">Spec design rules 2 and 5; spike 2 saw 2 of 85 gists run over</td></tr>
+<tr><td>2.2.5</td><td>Warned, not refused: a sixth child, a body outside its length range, a diagram that does not start with a Mermaid keyword.</td><td>SHOULD</td><td>The patch applies, and the warnings are in the output</td><td class="basis">Spike 2: lengths ran slightly over in every run</td></tr>
+<tr><td>2.2.6</td><td>Concurrent applies are serialized with a lock file; none is lost.</td><td>MUST</td><td>Four applies started together all land, and <code>version</code> rises by four</td><td class="basis">Inferred: four fill agents apply at once</td></tr>
+<tr><td>2.2.7</td><td>A patch names no base version; operations are checked against the map as it is when the lock is held.</td><td>MUST</td><td>Two patches written against the same version both apply when they touch different nodes</td><td class="basis">Inferred; replaces the spec's <code>baseVersion</code> rebase</td></tr>
+<tr><td>2.3</td><td><code>wait &lt;slug&gt;</code> blocks until the map has an unresolved request, then prints those requests and exits 0.</td><td>MUST</td><td>A request recorded while no wait runs makes the next wait exit within 1 s</td><td class="basis">Chosen; my 0.4.0 test showed html-channel's wait misses this case</td></tr>
+<tr><td>2.3.1</td><td>Unresolved means: a Deeper target in the page's decisions whose id is not in the map's <code>resolved</code>.</td><td>MUST</td><td>After a patch resolves the id, the next wait blocks</td><td class="basis">Chosen</td></tr>
+<tr><td>2.3.2</td><td>Each printed request carries its context: the path from the root as gists, the node's summary, the anchored representation, the siblings' and children's gists, and the glossary.</td><td>MUST</td><td>The output for one request on the example map is under 5 KB and holds all five parts</td><td class="basis">Spec, "context bundle"; spike 2 used a 3 KB bundle</td></tr>
+<tr><td>2.3.3</td><td>The output's <code>status</code> is <code>requests</code>, <code>end</code> (the reader clicked Finish) or <code>idle</code> (the timeout passed).</td><td>MUST</td><td>One test per status</td><td class="basis">Chosen: either, plus timeout</td></tr>
+<tr><td>2.3.4</td><td>While the map's <code>status</code> is <code>filling</code>, <code>wait</code> reports only <code>end</code> requests.</td><td>MUST</td><td>An expand recorded during filling does not end the wait; it does once the status is <code>ready</code></td><td class="basis">Chosen: queue during the fill</td></tr>
+<tr><td>2.4</td><td><code>pending &lt;slug&gt;</code> prints what <code>wait</code> would, without blocking.</td><td>MUST</td><td>Its output equals a wait's for the same state</td><td class="basis">Inferred: the fallback for a client that can't wake the agent</td></tr>
+<tr><td>2.5</td><td><code>open &lt;slug&gt;</code> prints the URL and a digest of the map (tree of titles and gists, glossary, open requests) for an agent in a new conversation.</td><td>MUST</td><td>The digest of the 85-node example is under 20 KB</td><td class="basis">Chosen: reopenable; spike 2's skeleton was 17 KB</td></tr>
+<tr><td>2.5.1</td><td><code>open --upgrade</code> replaces the map's viewer with the installed one.</td><td>SHOULD</td><td>The page's revision rises by one and the map is unchanged</td><td class="basis">Chosen: copy, upgraded on purpose</td></tr>
+<tr><td>2.6</td><td><code>list</code> prints every map under the root with its concept, version, node count and open requests.</td><td>SHOULD</td><td>Two maps created with <code>new</code> both appear</td><td class="basis">Research: named sessions are discoverable by prefix</td></tr>
+<tr><td>2.7</td><td><code>guide</code> prints ATLAS.md.</td><td>MUST</td><td>Its output equals the file in the repo</td><td class="basis">Chosen: instructions ship with concept-zipper</td></tr>
+<tr><td>2.8</td><td><code>check &lt;slug&gt;</code> runs every rule of 2.2.4 and 2.2.5 over the whole map.</td><td>SHOULD</td><td>It reports the two over-long gists in spike 2's map B</td><td class="basis">Spike 2</td></tr>
+<tr><td>2.9</td><td>The root is resolved exactly as html-channel resolves it (<code>--root</code>, <code>HTML_CHANNEL_ROOT</code>, the project directory).</td><td>MUST</td><td>A map made with <code>new</code> is served by html-channel without extra setup</td><td class="basis">Research, read in html-channel's source</td></tr>
+<tr><td>2.10</td><td>All reading of html-channel's data goes through one namespace, using html-channel as a library pinned to a commit.</td><td>MUST</td><td>Only that namespace requires html-channel's code</td><td class="basis">Chosen; risk R3</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 2, the command.</strong></p>
+  <button data-decision="sec-2" data-choice="accept">Accept</button>
+  <button data-decision="sec-2" data-choice="change">Change</button>
+  <button data-clear="sec-2">Clear</button>
+  <textarea rows="2" data-decision="sec-2-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>3. The viewer</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>3.1</td><td>The page <code>atlas.html</code> and its assets are the same for every map and hold no map data.</td><td>MUST</td><td>The files of two different maps are byte-identical, and a page's revision stays 1 through a whole session</td><td class="basis">Spike 1</td></tr>
+<tr><td>3.1.1</td><td>The page carries html-channel's required markup and no Done button.</td><td>MUST</td><td><code>html-channel check</code> returns no errors</td><td class="basis">html-channel CONVENTION; chosen: Done is never used</td></tr>
+<tr><td>3.2</td><td>The viewer polls <code>map.json</code> every second and merges a higher version in place.</td><td>MUST</td><td>After an apply, the change shows within 2 s with no reload</td><td class="basis">Spike 1: 0.29 s</td></tr>
+<tr><td>3.2.1</td><td>A merge keeps the focused node, format, detail level, scroll position and any unsent draft.</td><td>MUST</td><td>The spike 1 script, as an end-to-end test, passes</td><td class="basis">Spike 1</td></tr>
+<tr><td>3.2.2</td><td>New and changed nodes are marked until visited.</td><td>MUST</td><td>The mark shows after a merge and is gone after focusing the node</td><td class="basis">Spec</td></tr>
+<tr><td>3.2.3</td><td>While <code>status</code> is <code>filling</code>, the viewer says so and shows which nodes are still gist-only.</td><td>MUST</td><td>A skeleton-only map is navigable and shows the note</td><td class="basis">Chosen: open on the skeleton</td></tr>
+<tr><td>3.3</td><td>Layout: breadcrumb on top, the focused node in the centre, siblings at the sides and children below as gist cards.</td><td>MUST</td><td>The dark screenshot of the example map shows all four regions</td><td class="basis">Spec</td></tr>
+<tr><td>3.3.1</td><td>An overview of the whole tree, gists only.</td><td>SHOULD</td><td>Key <code>o</code> opens it, and choosing a node focuses it</td><td class="basis">Spec</td></tr>
+<tr><td>3.4</td><td>Moves by keyboard and by click: up, down, left, right; down returns to the child last visited.</td><td>MUST</td><td>An end-to-end test walks r → child → sibling → parent → the same child</td><td class="basis">Spec</td></tr>
+<tr><td>3.4.1</td><td>Next and previous in depth-first order.</td><td>SHOULD</td><td>Pressing <code>n</code> from the root visits every node once</td><td class="basis">Spec</td></tr>
+<tr><td>3.4.2</td><td>Following a cross-link, and a back stack.</td><td>SHOULD</td><td>A link jump followed by back returns to the origin</td><td class="basis">Spec, version 0.2</td></tr>
+<tr><td>3.4.3</td><td>Touch gestures and the edge "bump" animation.</td><td>MAY</td><td>Not tested</td><td class="basis">Spec</td></tr>
+<tr><td>3.5</td><td>Format and detail (gist, summary, full) are sticky across moves, and the URL hash holds node, format and detail.</td><td>MUST</td><td>Reloading the tab restores all three</td><td class="basis">Spec; spike 1</td></tr>
+<tr><td>3.5.1</td><td>A node without the sticky format shows its default and offers the missing one as a request.</td><td>MUST</td><td>The chip is shown as requestable, and clicking it sends a re-represent request</td><td class="basis">Spec</td></tr>
+<tr><td>3.6</td><td>Mermaid diagrams render through the kit's <code>ready_BANG_()</code> with ids unique per render.</td><td>MUST</td><td>Moving across ten nodes with diagrams leaves each one drawn when revisited</td><td class="basis">Spike 4</td></tr>
+<tr><td>3.6.1</td><td>A diagram that fails keeps its source visible, shows a notice, and is reported to html-channel as a <code>viz</code> error.</td><td>MUST</td><td>A bad diagram in the example yields one <code>viz</code> error in <code>html-channel check</code></td><td class="basis">Spike 4: the kit reports nothing for late renders</td></tr>
+<tr><td>3.6.2</td><td>Math through the kit's KaTeX adapter.</td><td>SHOULD</td><td>A formula in the example renders</td><td class="basis">Spike 4</td></tr>
+<tr><td>3.7</td><td>Expand and re-represent are sent at once: the request is saved under a unique id (<code>req-…</code>), then that id is recorded as a Deeper target.</td><td>MUST</td><td>Both entries are in <code>decisions.jsonl</code>, content first</td><td class="basis">Chosen</td></tr>
+<tr><td>3.7.1</td><td>Questions and flags queue in the browser until "Send round", which saves each one and records one Deeper target for the round.</td><td>MUST</td><td>Three queued items produce three saved requests and one target</td><td class="basis">Chosen: mixed rounds</td></tr>
+<tr><td>3.7.2</td><td>Comments are saved and never sent to the agent.</td><td>MUST</td><td><code>wait</code> never prints a comment</td><td class="basis">Spec</td></tr>
+<tr><td>3.7.3</td><td>Request ids cannot collide across tabs.</td><td>MUST</td><td>Ids hold a timestamp and a random part</td><td class="basis">Inferred</td></tr>
+<tr><td>3.7.4</td><td>Queued and unsent input survives a reload, in the browser's storage.</td><td>MUST</td><td>A draft typed before a reload is there after it</td><td class="basis">Spike 1: the draft was lost</td></tr>
+<tr><td>3.7.5</td><td>Anchoring a request to a span of text.</td><td>WONT</td><td>A request names a node and at most one representation</td><td class="basis">Spec; not investigated</td></tr>
+<tr><td>3.8</td><td>Every request shows its state: queued (map filling), sent, or resolved with a link to what changed.</td><td>MUST</td><td>The state changes without a reload when a patch resolves it</td><td class="basis">Spec; chosen: queue</td></tr>
+<tr><td>3.9</td><td>A Finish button records an <code>end</code> request.</td><td>MUST</td><td>A running wait exits with status <code>end</code></td><td class="basis">Chosen</td></tr>
+<tr><td>3.10</td><td>The viewer suggests another format before going deeper when a node is flagged or revisited often.</td><td>MAY</td><td>Not tested</td><td class="basis">Spec, design rule 9</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 3, the viewer.</strong></p>
+  <button data-decision="sec-3" data-choice="accept">Accept</button>
+  <button data-decision="sec-3" data-choice="change">Change</button>
+  <button data-clear="sec-3">Clear</button>
+  <textarea rows="2" data-decision="sec-3-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>4. Instructions for the agent (ATLAS.md)</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>4.1</td><td>ATLAS.md is the one place that says how to build and grow a map; the behavior and the skill only point at it.</td><td>MUST</td><td>Neither the behavior prompt nor the skill restates a rule from it</td><td class="basis">Chosen; the <code>#explorable</code> pattern</td></tr>
+<tr><td>4.2</td><td>Source: standalone, the concept in the prompt; as a modifier, the mode's own output. The agent never asks scoping questions in the second case.</td><td>MUST</td><td>Trial 7.4 builds a map without a scoping question</td><td class="basis">Your frame answer 4</td></tr>
+<tr><td>4.3</td><td>Skeleton first: the whole tree to depth 3, 3–5 children per node, with titles, gists, <code>edgeType</code>, <code>childOrder</code> and the glossary, as one patch.</td><td>MUST</td><td>The first apply of a session adds every node</td><td class="basis">Chosen; spike 2, run B</td></tr>
+<tr><td>4.3.1</td><td>Before applying, the agent checks the skeleton against the design rules: the unpack test, one ladder per sibling set, prerequisites first.</td><td>MUST</td><td>ATLAS.md lists the rules as a checklist; not machine-checked</td><td class="basis">Spec, pipeline step 3</td></tr>
+<tr><td>4.3.2</td><td>Depth and the number of filled levels are stated defaults the user can override in the prompt.</td><td>SHOULD</td><td>A prompt asking for depth 2 yields a depth-2 map</td><td class="basis">Inferred</td></tr>
+<tr><td>4.4</td><td>After the skeleton: start <code>concept-zipper wait</code> in the background, give the URL, then fill.</td><td>MUST</td><td>In trial 7.2 the URL arrives before any fill is applied</td><td class="basis">Chosen; html-channel 0.4.0's flow</td></tr>
+<tr><td>4.5</td><td>Fill levels 0–2 with parallel subagents, one per top-level branch; each writes one patch and applies it.</td><td>MUST</td><td>Trial 7.2 shows several fill patches applied by different agents</td><td class="basis">Chosen; spike 2: 166 s against 294 s</td></tr>
+<tr><td>4.5.1</td><td>Each fill agent gets the skeleton, the glossary and its branch; it writes a summary and the kinds that suit the node's level.</td><td>MUST</td><td>ATLAS.md holds the fill brief verbatim</td><td class="basis">Spec, pipeline step 5; spike 2</td></tr>
+<tr><td>4.5.2</td><td>Without subagents, the agent fills branch by branch itself.</td><td>SHOULD</td><td>ATLAS.md says so</td><td class="basis">Inferred</td></tr>
+<tr><td>4.5.3</td><td>When every fill has landed, the agent sets <code>status</code> to <code>ready</code> and serves the queued requests.</td><td>MUST</td><td>A request made during filling is resolved after it</td><td class="basis">Chosen: queue</td></tr>
+<tr><td>4.6</td><td>On waking: for each request, write a patch that answers it and resolves its id, apply it, start the next wait, end the turn.</td><td>MUST</td><td>In trial 7.2 an expand request is resolved and a new wait is running afterwards</td><td class="basis">Chosen</td></tr>
+<tr><td>4.6.1</td><td>The agent never writes <code>atlas.html</code> or <code>map.json</code> itself.</td><td>MUST</td><td>In trial 7.2 the page's revision is 1 at the end</td><td class="basis">Spike 1; spike 3 saw an agent rewrite the page</td></tr>
+<tr><td>4.6.2</td><td>Response per request type: expand fills or adds children; re-represent adds a representation; a question becomes a Q&amp;A entry or a new node; a flag revises the node and says what changed.</td><td>MUST</td><td>ATLAS.md holds this table</td><td class="basis">Spec</td></tr>
+<tr><td>4.6.3</td><td>Several questions on one node may lead the agent to restructure it.</td><td>WONT</td><td>Not in ATLAS.md</td><td class="basis">Spec; needs the structural operations of 2.2.2</td></tr>
+<tr><td>4.7</td><td>On <code>end</code>, or when the user says so in chat, the agent stops the wait and reports what the map now holds. On <code>idle</code>, it reports that the map can be reopened and starts no new wait.</td><td>MUST</td><td>No wait process is left after each of the three endings</td><td class="basis">Chosen</td></tr>
+<tr><td>4.8</td><td>Reopening: <code>list</code>, then <code>open</code>, then the loop of 4.6.</td><td>MUST</td><td>Trial 7.3 passes</td><td class="basis">Your frame answer 6</td></tr>
+<tr><td>4.9</td><td>A skill that points at ATLAS.md, for use without ai-behaviors.</td><td>SHOULD</td><td>The skill file exists and names the <code>guide</code> command</td><td class="basis">html-channel's skill pattern</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 4, the instructions.</strong></p>
+  <button data-decision="sec-4" data-choice="accept">Accept</button>
+  <button data-decision="sec-4" data-choice="change">Change</button>
+  <button data-clear="sec-4">Clear</button>
+  <textarea rows="2" data-decision="sec-4-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>5. Changes in ai-behaviors</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>5.1</td><td>A new <code>#atlas</code> behavior: a prompt of at most six lines, and a README.</td><td>MUST</td><td>The hook's tests pass with <code>#atlas</code> in a prompt</td><td class="basis">Chosen</td></tr>
+<tr><td>5.1.1</td><td>With <code>#html</code>: run <code>concept-zipper guide</code> and follow it.</td><td>MUST</td><td>Trial 7.2</td><td class="basis">Chosen</td></tr>
+<tr><td>5.1.2</td><td>Without <code>#html</code>: a nested markdown outline, each node a gist with its summary beneath.</td><td>MUST</td><td>A prompt with <code>#atlas</code> alone yields that outline</td><td class="basis">Chosen; the <code>#explorable</code> pattern</td></tr>
+<tr><td>5.1.3</td><td>concept-zipper not installed: the agent says so and falls back to 5.1.2.</td><td>MUST</td><td>Stated in the prompt</td><td class="basis">The <code>#html</code> prompt's fallback rule</td></tr>
+<tr><td>5.2</td><td>One line added to the <code>#html</code> prompt: with <code>#atlas</code>, never rewrite the page, and wait with <code>concept-zipper wait</code>.</td><td>MUST</td><td>The line is in the prompt, and trial 7.2 passes 4.6.1</td><td class="basis">Chosen</td></tr>
+<tr><td>5.3</td><td>The install scripts install concept-zipper with <code>bbin</code> when it is present.</td><td>SHOULD</td><td>A fresh install prints "installed: concept-zipper"</td><td class="basis">The existing install step for html-channel</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 5, ai-behaviors.</strong></p>
+  <button data-decision="sec-5" data-choice="accept">Accept</button>
+  <button data-decision="sec-5" data-choice="change">Change</button>
+  <button data-clear="sec-5">Clear</button>
+  <textarea rows="2" data-decision="sec-5-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>6. Repository and packaging</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>6.1</td><td>A babashka command, installed with <code>bbin install io.github.roterski/concept-zipper</code>.</td><td>MUST</td><td>A fresh install runs <code>concept-zipper version</code></td><td class="basis">Chosen</td></tr>
+<tr><td>6.1.1</td><td>Requires babashka 1.13.220 or newer and html-channel 0.4.0 or newer; says so when either is older or missing.</td><td>MUST</td><td><code>new</code> exits 1 with that message when html-channel is absent</td><td class="basis">html-channel's own minimum; chosen</td></tr>
+<tr><td>6.2</td><td>The viewer is written in ClojureScript and compiled with squint; build output is committed.</td><td>MUST</td><td>Installing needs no Node, and CI fails when the committed build differs from a fresh one</td><td class="basis">Chosen; html-channel's build</td></tr>
+<tr><td>6.3</td><td>The patch-merge logic exists once and is used by the command only; the viewer just displays a map.</td><td>MUST</td><td>No operation name appears in the viewer's source</td><td class="basis">Inferred, from choosing that the CLI applies patches</td></tr>
+<tr><td>6.4</td><td>Unit tests for apply, the checks and wait; one browser end-to-end test of the loop.</td><td>MUST</td><td><code>bb test</code> runs both and passes</td><td class="basis">html-channel's test layout</td></tr>
+<tr><td>6.5</td><td>A README covering install, the loop and the command.</td><td>MUST</td><td>It exists and its commands run as written</td><td class="basis">Inferred</td></tr>
+<tr><td>6.6</td><td>No change to html-channel.</td><td>MUST</td><td>html-channel's repository has no commit for this milestone</td><td class="basis">Chosen</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 6, repository and packaging.</strong></p>
+  <button data-decision="sec-6" data-choice="accept">Accept</button>
+  <button data-decision="sec-6" data-choice="change">Change</button>
+  <button data-clear="sec-6">Clear</button>
+  <textarea rows="2" data-decision="sec-6-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>7. Acceptance</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>7.1</td><td>A scripted loop with no model: new, skeleton, open the viewer, fills while it is open, a request, wait, a patch, Finish.</td><td>MUST</td><td>The test passes; the page's revision is 1 at the end; position and draft survive every merge</td><td class="basis">Spikes 1 and 2 combined; this closes risk R1</td></tr>
+<tr><td>7.2</td><td>A real session: "explain CRDTs <code>#atlas #html</code>" in Claude Code.</td><td>MUST</td><td>All of: the URL within 120 s; the map <code>ready</code> within 5 minutes; one expand resolved within 120 s of the click; revision 1 at the end; no model-written file other than patches</td><td class="basis">Spike 2's timings with margin; this closes risks R2 and R4</td></tr>
+<tr><td>7.3</td><td>Reopening: a new conversation finds that map, opens it, and resolves one new request.</td><td>MUST</td><td>The request is resolved, and the map's earlier content is unchanged</td><td class="basis">Your frame answer 6</td></tr>
+<tr><td>7.4</td><td>As a modifier: a research question with <code>#=research #atlas #html</code>.</td><td>SHOULD</td><td>The map's nodes carry the findings, and no scoping question was asked</td><td class="basis">Your frame answer 4</td></tr>
+<tr><td>7.5</td><td>Reading with no agent: <code>html-channel serve</code>, then the map's URL.</td><td>MUST</td><td>The map is navigable, and a request shows as sent and stays unresolved</td><td class="basis">Research: tested with a bare server</td></tr>
+<tr><td>7.6</td><td>Whether a map explains better than the best article.</td><td>WONT</td><td>Not measured in this milestone</td><td class="basis">Your frame answer 5</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 7, acceptance.</strong></p>
+  <button data-decision="sec-7" data-choice="accept">Accept</button>
+  <button data-decision="sec-7" data-choice="change">Change</button>
+  <button data-clear="sec-7">Clear</button>
+  <textarea rows="2" data-decision="sec-7-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>8. Out of scope and risks</h2>
+<div class="wide"><table>
+<thead><tr><th>#</th><th>Item</th><th>Level</th><th>Done when</th><th>Basis</th></tr></thead>
+<tbody>
+<tr><td>8.1</td><td>Lenses, interactive representations, direct editing of the map by the reader.</td><td>WONT</td><td>Absent from the viewer and the schema</td><td class="basis">Spec, version 0.3</td></tr>
+<tr><td>8.2</td><td>Prefetching around the focused node, and tailoring from the reader's history.</td><td>WONT</td><td>Absent from ATLAS.md</td><td class="basis">Spec, options B and C</td></tr>
+<tr><td>8.3</td><td>Several readers or several tabs writing to one map at once.</td><td>WONT</td><td>Only id collisions are prevented (3.7.3)</td><td class="basis">Frame non-goal; not tested in any spike</td></tr>
+<tr><td>8.4</td><td>Maps too large for one file.</td><td>WONT</td><td>Nothing above 85 nodes is tested</td><td class="basis">Spike 2 tried no larger map</td></tr>
+</tbody></table></div>
+<div class="wide"><table>
+<thead><tr><th>Risk</th><th>Assumption</th><th>Confidence</th><th>Proved wrong if</th><th>Then</th></tr></thead>
+<tbody>
+<tr><td>R1</td><td>The viewer stays usable while four agents apply fills</td><td>Probable: each half ran alone</td><td>Test 7.1 loses position, or an apply is lost</td><td>Fill before opening the viewer</td></tr>
+<tr><td>R2</td><td>A real session follows ATLAS.md and leaves the page alone</td><td>Uncertain: spike 3's agent rewrote the page, without these instructions</td><td>Trial 7.2 ends at a revision above 1</td><td>Reopen the "live page kind" candidate in html-channel</td></tr>
+<tr><td>R3</td><td>html-channel's decision-reading code is stable enough to use as a library</td><td>Uncertain: it is not a documented interface</td><td>An html-channel release breaks section 2.10's namespace</td><td>Pin the commit, or read through <code>html-channel decisions</code></td></tr>
+<tr><td>R4</td><td>A background wait's exit wakes the agent while its subagents are still running, or right after</td><td>Unknown: not run</td><td>In trial 7.2 a Finish click during filling is not acted on within 60 s of the fills ending</td><td>Start the wait only after the fills</td></tr>
+<tr><td>R5</td><td>Polling an 80 KB file every second is unnoticeable</td><td>Probable: spike 1 polled a small map</td><td>The viewer's poll takes over 50 ms on the example map</td><td>Poll a small version file first</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>Section 8, out of scope and risks.</strong></p>
+  <button data-decision="sec-8" data-choice="accept">Accept</button>
+  <button data-decision="sec-8" data-choice="change">Change</button>
+  <button data-clear="sec-8">Clear</button>
+  <textarea rows="2" data-decision="sec-8-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>Anything else</h2>
+<div class="ask">
+  <p>Items to add, levels to change, or anything missing.</p>
+  <textarea rows="4" data-decision="notes" placeholder="Notes"></textarea>
+</div>
+
+<script>document.addEventListener("click",e=>{const c=e.target.closest("[data-clear]"),b=e.target.closest("button[data-choice].chosen:not([data-decision=status])"),id=c?c.dataset.clear:b?.dataset.decision;if(id){e.stopPropagation();htmlChannel.record(id,null)}},true)</script>
+
+<button data-decision="status" data-choice="done">Done</button>
+</body>
+</html>

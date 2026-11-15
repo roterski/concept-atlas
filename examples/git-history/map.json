@@ -1,0 +1,837 @@
+{
+  "audience" : "A developer who uses Git every day and treats it as a black box",
+  "concept" : "How Git stores history",
+  "glossary" : {
+    "commit" : "An object recording one snapshot of the project, its parent commits, and who made it.",
+    "hash" : "The 40-character name Git computes from an object's content; the same content always gives the same hash.",
+    "object" : "An immutable piece of stored data, named by the hash of its content: a blob, tree, commit or tag.",
+    "reachable" : "A commit is reachable from another when following parent links leads to it.",
+    "reference" : "A name, such as a branch or tag, that holds the hash of one commit.",
+    "tip" : "The commit a branch currently names."
+  },
+  "goal" : "Predict what a Git command does to the repository",
+  "nodes" : {
+    "r" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1", "r.2", "r.3", "r.4" ],
+      "edgeType" : "root",
+      "gist" : "Git records history as a graph of immutable snapshots, named by movable references.",
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>Think of a museum archive of dated photographs. Every photograph is developed once and never retouched, and each has the previous photograph's catalogue number written on its back, so any print leads you to the whole series before it.</p>\n<p>Branches are sticky notes saying \"latest\" stuck on particular prints. Taking a new photograph files a new print and moves one note onto it. Moving a note to an older print loses nothing: the newer prints are still in the drawer, only harder to find without a note.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>What are the only two things a Git command can do to a repository?</summary><p>Write new objects and move references. Existing objects are never modified.</p></details><details><summary>You moved a branch to an older commit. Are the newer commits gone?</summary><p>No. They are still stored, just no longer reachable from that branch. Pointing a reference at them brings them back.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">\nflowchart RL\n  C3[\"commit C3\"] --> C2[\"commit C2\"] --> C1[\"commit C1\"]\n  main([\"main\"]) -.-> C3\n  HEAD([\"HEAD\"]) -.-> main\n  C3 --> T3[\"tree: project at C3\"]\n  T3 --> B1[\"blob: README\"]\n  T3 --> B2[\"blob: app.py\"]\n</pre>\n<p>Solid arrows are hashes stored inside objects. Dotted arrows are references, which can move.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>A Git repository holds two kinds of things, and nothing else.</p>\n<ul>\n<li><strong>Objects</strong> are the content: files, directories and commits. An object is written once and never changed, and its name is the hash of what it contains.</li>\n<li><strong>References</strong> are the names: branches, tags and <code>HEAD</code>. A reference is a tiny file holding one hash.</li>\n</ul>\n<p>Each commit is a full snapshot of the project plus the hashes of its parent commits. Those parent links join the commits into a graph, and that graph <em>is</em> the history. A branch is just the name of one commit in it; the branch's history is whatever you reach by walking back from there.</p>\n<p>So when a command seems to change history, look for two effects only: which new objects it wrote, and which reference it moved. Nothing else can happen, which is why almost any mistake can be undone by moving a reference back.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Git never edits history in place. It stores each state of your project as an immutable snapshot, links every snapshot to the ones before it, and keeps a few small names that say which snapshot is the latest. Every command you run adds snapshots, moves a name, or both.",
+      "title" : "Git history"
+    },
+    "r.1" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.1", "r.1.2", "r.1.3", "r.1.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Everything Git stores is an immutable object named by the hash of its content.",
+      "qa" : [ {
+        "a" : "<p>No. A commit points at a tree holding the complete project. Git computes differences when you ask for them, by comparing two trees.</p>",
+        "format" : "html",
+        "q" : "Is a commit a diff?"
+      } ],
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>Picture a left-luggage office where the ticket number is computed from the contents of the bag. Hand in the same contents twice and you get the same ticket, so the office keeps a single bag. Nobody can swap what is inside a bag without the ticket no longer matching.</p>\n<p>A tree is a bag holding only tickets with labels on them. A commit is a bag holding one ticket for a tree, plus the tickets of earlier commits.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>Two commits contain an identical 2 MB file. How many copies of its content does Git store?</summary><p>One blob. Both commits' trees point at the same hash.</p></details><details><summary>Why can't an object be edited in place?</summary><p>Its name is the hash of its content, so different content is by definition a different object.</p></details><details><summary>What does matching a commit hash tell you about the files in that commit?</summary><p>That every file is identical: the commit hash covers the tree hash, which covers every blob hash.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">\nflowchart TD\n  C[\"commit a1b2…\"] --> T[\"tree 9f3e…\"]\n  T -->|README| B1[\"blob 5d41…\"]\n  T -->|src| T2[\"tree 77aa…\"]\n  T2 -->|app.py| B2[\"blob c0ff…\"]\n  T2 -->|util.py| B3[\"blob 1e2d…\"]\n</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "You can watch an object being named. Hash some content without storing it:\n\n```\n$ echo 'hello' | git hash-object --stdin\nce013625030ba8dba906f756967f9e9ca394464a\n```\n\nRun it on any machine, in any repository, and the answer is the same: the name depends on the content alone.\n\nThen read real objects back by name:\n\n- `git cat-file -t <hash>` prints the kind: `blob`, `tree`, `commit` or `tag`.\n- `git cat-file -p <hash>` prints the content. On a commit you see a `tree` line, `parent` lines, the author and the message.",
+          "format" : "markdown",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>When Git stores something, it prepends a short header (the object's kind and size), hashes the result, and saves the compressed bytes under that hash. The hash is the object's only name.</p>\n<p>Three consequences follow, and most of Git's behaviour comes from them:</p>\n<ul>\n<li><strong>Objects are immutable.</strong> Editing an object would change its hash, so the edit is a new object and the old one is untouched.</li>\n<li><strong>Identical content is stored once.</strong> A file that is the same in a thousand commits is one blob, referenced a thousand times.</li>\n<li><strong>A name vouches for everything beneath it.</strong> A commit's hash covers its tree's hash, which covers every file's hash. If a commit hash matches, the entire snapshot matches.</li>\n</ul>\n<p>The four kinds differ only in what they contain: a blob holds bytes, a tree holds names pointing at blobs and trees, a commit holds a tree plus parents, and an annotated tag holds a pointer plus a message.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "formal" : {
+          "body" : "<p>For an object of kind <em>k</em> whose content is the byte string <em>c</em>:</p>\n<pre data-viz=\"katex\">\\mathrm{id} = \\mathrm{SHA1}\\big(k \\,\\Vert\\, \\texttt{\" \"} \\,\\Vert\\, \\mathrm{len}(c) \\,\\Vert\\, \\texttt{0x00} \\,\\Vert\\, c\\big)</pre>\n<p>Here <span data-viz=\"katex\">\\Vert</span> is concatenation and the length is written in decimal. Newer repositories may use SHA-256 in place of SHA-1; the construction is the same.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Git's store is a set of objects, each written once and named by the hash of its own content. There are four kinds: blobs for file content, trees for directories, commits for snapshots, and annotated tags. Because the name comes from the content, identical content is stored once and nothing can change without its name changing.",
+      "title" : "Objects"
+    },
+    "r.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.1.1", "r.1.1.2", "r.1.1.3", "r.1.1.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "A blob holds one file's content, with no name or location.",
+      "title" : "Blob"
+    },
+    "r.1.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A blob stores bytes; the file's name lives in the tree above it.",
+      "title" : "Content only"
+    },
+    "r.1.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Two files with identical content share one blob, anywhere in history.",
+      "title" : "Identity"
+    },
+    "r.1.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The blob's name is the hash of a short header plus its bytes.",
+      "title" : "Hashing"
+    },
+    "r.1.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Blobs are compressed, and later packed as deltas against similar objects.",
+      "title" : "Storage"
+    },
+    "r.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.2.1", "r.1.2.2", "r.1.2.3", "r.1.2.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "A tree lists names and points each at a blob or another tree.",
+      "title" : "Tree"
+    },
+    "r.1.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each entry has a mode, a name, and the hash of its target.",
+      "title" : "Entries"
+    },
+    "r.1.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A subdirectory is an entry that points at another tree.",
+      "title" : "Nesting"
+    },
+    "r.1.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "An unchanged directory keeps its hash, so commits share the same tree.",
+      "title" : "Sharing"
+    },
+    "r.1.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The mode says whether an entry is a file, executable, symlink, or submodule.",
+      "title" : "Modes"
+    },
+    "r.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.3.1", "r.1.3.2", "r.1.3.3", "r.1.3.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "A commit points at one root tree, its parents, and who made it when.",
+      "title" : "Commit"
+    },
+    "r.1.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The commit's tree is the complete project state, not a difference.",
+      "title" : "Snapshot"
+    },
+    "r.1.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Zero parents start history, one continues it, two or more merge it.",
+      "title" : "Parents"
+    },
+    "r.1.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Author, committer, their timestamps, and the message are part of the commit.",
+      "title" : "Metadata"
+    },
+    "r.1.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Changing anything in a commit changes its hash, making a different commit.",
+      "title" : "Immutability"
+    },
+    "r.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.4.1", "r.1.4.2", "r.1.4.3", "r.1.4.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "An annotated tag object names another object and adds a message and signature.",
+      "title" : "Annotated tag"
+    },
+    "r.1.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The tag object stores the hash and type of what it names.",
+      "title" : "Target"
+    },
+    "r.1.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "It carries a tagger, a date, and a message, like a commit.",
+      "title" : "Message"
+    },
+    "r.1.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A signed tag includes a signature covering the tag's content.",
+      "title" : "Signature"
+    },
+    "r.1.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A lightweight tag is only a reference, with no object of its own.",
+      "title" : "Lightweight contrast"
+    },
+    "r.2" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.1", "r.2.2", "r.2.3", "r.2.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Commits link to their parents, forming a graph that is the history.",
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>A family tree in which each person's record lists their parents and nothing else. To find someone's ancestry you start at them and follow the parent entries upward; you never need a list of children.</p>\n<p>A merge is a person with two parents, joining two families. And a record that no living person's ancestry leads to still exists in the archive, but nobody will come across it by tracing a family.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>Does commit B know that commit C was built on top of it?</summary><p>No. Only C records B as its parent; B is unchanged.</p></details><details><summary>What exactly is “the history of a branch”?</summary><p>Every commit reachable from the branch's tip by following parent links.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">\ngitGraph\n  commit id: \"A\"\n  commit id: \"B\"\n  branch feature\n  commit id: \"C\"\n  commit id: \"D\"\n  checkout main\n  commit id: \"E\"\n  merge feature id: \"M\"\n</pre>\n<p>M has two parents, E and D. Everything from A to E is reachable from M.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>A commit records its parents, never its children. Links therefore point only backward, and since a commit's hash covers its parents' hashes, no commit can be added <em>before</em> an existing one without changing every hash after it.</p>\n<p>History is defined by walking these links. \"The history of <code>main</code>\" means: start at the commit <code>main</code> names and collect everything reachable. Commands such as <code>git log</code> do exactly this walk.</p>\n<ul>\n<li>A commit with <strong>one parent</strong> extends a line of work.</li>\n<li>Two commits sharing a parent are a <strong>fork</strong>: work has diverged.</li>\n<li>A commit with <strong>two parents</strong> is a <strong>merge</strong>: both lines are in its history.</li>\n</ul>\n<p>A commit that no reference can reach is not deleted at once. It stays in the store, invisible to ordinary commands, until garbage collection removes it weeks later.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Each commit stores the hashes of its parent commits. Following those links from any commit reaches everything that came before it, and that set of reachable commits is what Git means by history. Branching and merging are simply shapes this graph takes.",
+      "title" : "The commit graph"
+    },
+    "r.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.1.1", "r.2.1.2", "r.2.1.3", "r.2.1.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Each commit names its parents, so links point only backward in time.",
+      "title" : "Parent links"
+    },
+    "r.2.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A parent never knows its children; only children record parents.",
+      "title" : "Direction"
+    },
+    "r.2.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A commit with no parent starts a history; a repository may have several.",
+      "title" : "Root commits"
+    },
+    "r.2.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A merge's first parent is the branch that was merged into.",
+      "title" : "First parent"
+    },
+    "r.2.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A commit's hash covers its parents' hashes, so history cannot change silently.",
+      "title" : "Integrity"
+    },
+    "r.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.2.1", "r.2.2.2", "r.2.2.3", "r.2.2.4" ],
+      "edgeType" : "part-of",
+      "gist" : "A commit's history is every commit reachable by following parent links.",
+      "title" : "Reachability"
+    },
+    "r.2.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Ancestors of a commit are all commits reachable from it.",
+      "title" : "Ancestors"
+    },
+    "r.2.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A range like A..B means commits reachable from B but not A.",
+      "title" : "Ranges"
+    },
+    "r.2.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The merge base is the best common ancestor of two commits.",
+      "title" : "Merge base"
+    },
+    "r.2.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Log walks reachable commits, usually newest first by commit date.",
+      "title" : "Log order"
+    },
+    "r.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.3.1", "r.2.3.2", "r.2.3.3", "r.2.3.4" ],
+      "edgeType" : "part-of",
+      "gist" : "History forks when two commits share a parent, and joins at a merge commit.",
+      "title" : "Branching and merging"
+    },
+    "r.2.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Two branches diverge when each has commits the other cannot reach.",
+      "title" : "Divergence"
+    },
+    "r.2.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A merge commit has two parents and a tree combining both sides.",
+      "title" : "Merge commit"
+    },
+    "r.2.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "If one side has nothing new, merging only moves the reference forward.",
+      "title" : "Fast-forward"
+    },
+    "r.2.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A conflict means both sides changed the same lines since the merge base.",
+      "title" : "Conflicts"
+    },
+    "r.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.4.1", "r.2.4.2", "r.2.4.3", "r.2.4.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Commits no reference can reach stay for a while, then are garbage collected.",
+      "title" : "Unreachable commits"
+    },
+    "r.2.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Resetting, rebasing, amending, and deleting branches leave commits unreachable.",
+      "title" : "How they arise"
+    },
+    "r.2.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The reflog records where each reference pointed, keeping old commits findable.",
+      "title" : "Reflog"
+    },
+    "r.2.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Git deletes unreachable objects only after the reflog entries expire.",
+      "title" : "Garbage collection"
+    },
+    "r.2.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Point a new branch at an old hash to make it reachable again.",
+      "title" : "Recovery"
+    },
+    "r.3" : {
+      "changed" : 2,
+      "childOrder" : "importance",
+      "children" : [ "r.3.1", "r.3.2", "r.3.3", "r.3.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Branches and tags are small files that name one commit each.",
+      "links" : [ {
+        "to" : "r.1",
+        "type" : "prerequisite"
+      } ],
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>Bookmarks in a very long book whose pages can never be torn out. A branch is the bookmark you move forward as you read. A tag is a bookmark you glue in place at an important page. HEAD is your finger, resting on whichever bookmark you are currently following.</p>\n<p>Adding, moving or removing a bookmark changes nothing about the pages.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>What does creating a branch copy?</summary><p>Nothing. It writes one file holding a commit hash.</p></details><details><summary>How does Git know which branch to move when you commit?</summary><p>HEAD holds the name of the current branch; the new commit's hash is written into that branch.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">\nflowchart RL\n  C3[\"C3\"] --> C2[\"C2\"] --> C1[\"C1\"]\n  HEAD([\"HEAD\"]) -.-> main([\"main\"])\n  main -.-> C3\n  origin([\"origin/main\"]) -.-> C2\n  v1([\"tag v1.0\"]) -.-> C1\n</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Hashes are unusable as everyday names, so Git keeps references: small files, each containing one hash. <code>.git/refs/heads/main</code> is the branch <code>main</code>, and its whole content is the hash of the branch's tip.</p>\n<p>The kinds of reference differ only in who moves them:</p>\n<ul>\n<li>A <strong>branch</strong> moves forward automatically when you commit while on it.</li>\n<li>A <strong>tag</strong> is not moved by any ordinary command; it marks a release or another fixed point.</li>\n<li><strong>HEAD</strong> usually holds the <em>name</em> of a branch, and that is how Git knows which branch to advance.</li>\n<li>A <strong>remote-tracking branch</strong> such as <code>origin/main</code> is moved only by fetching and pushing.</li>\n</ul>\n<p>Because a reference is only a pointer, creating a branch costs one tiny file, and deleting a branch deletes a name, never a commit.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "A reference is a name that holds the hash of one commit. Branches are references that move as you commit, tags are references that stay put, and HEAD says which branch you are on. Creating, moving or deleting a reference touches no objects at all.",
+      "title" : "References"
+    },
+    "r.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.1.1", "r.3.1.2", "r.3.1.3", "r.3.1.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "A branch is a reference that moves forward when you commit on it.",
+      "title" : "Branch"
+    },
+    "r.3.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A branch is a file under refs/heads containing one commit hash.",
+      "title" : "A file with a hash"
+    },
+    "r.3.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Committing writes a new commit, then stores its hash in the current branch.",
+      "title" : "Advancing"
+    },
+    "r.3.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Creating a branch writes one small file; nothing is copied.",
+      "title" : "Creating"
+    },
+    "r.3.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Deleting a branch removes the name, not the commits.",
+      "title" : "Deleting"
+    },
+    "r.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.2.1", "r.3.2.2", "r.3.2.3", "r.3.2.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "A tag is a reference meant to stay on one commit forever.",
+      "title" : "Tag"
+    },
+    "r.3.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A lightweight tag is a reference pointing directly at a commit.",
+      "title" : "Lightweight"
+    },
+    "r.3.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "An annotated tag reference points at a tag object, which names the commit.",
+      "title" : "Annotated"
+    },
+    "r.3.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Commands that commit never move tags; only explicit retagging does.",
+      "title" : "Not moving"
+    },
+    "r.3.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Tags are pushed explicitly, and fetched when their commits arrive.",
+      "title" : "Sharing"
+    },
+    "r.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.3.1", "r.3.3.2", "r.3.3.3", "r.3.3.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "HEAD names the branch, or commit, your next commit will follow.",
+      "title" : "HEAD"
+    },
+    "r.3.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Normally HEAD contains the name of a branch, not a hash.",
+      "title" : "Symbolic reference"
+    },
+    "r.3.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Detached, HEAD holds a commit hash, so new commits belong to no branch.",
+      "title" : "Detached HEAD"
+    },
+    "r.3.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Switching branches rewrites HEAD and updates your files to match.",
+      "title" : "Switching"
+    },
+    "r.3.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "HEAD~2 means two first-parent steps back from HEAD.",
+      "title" : "Relative names"
+    },
+    "r.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.4.1", "r.3.4.2", "r.3.4.3", "r.3.4.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "A remote-tracking branch remembers where a branch was on the remote last fetch.",
+      "title" : "Remote-tracking branch"
+    },
+    "r.3.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "They live under refs/remotes, named remote then branch, like origin/main.",
+      "title" : "Naming"
+    },
+    "r.3.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Only fetch and push move them; your own commits never do.",
+      "title" : "Updated by fetch"
+    },
+    "r.3.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A local branch can record which remote-tracking branch it follows.",
+      "title" : "Upstream link"
+    },
+    "r.3.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Ahead and behind count commits each side has that the other lacks.",
+      "title" : "Ahead and behind"
+    },
+    "r.4" : {
+      "changed" : 2,
+      "childOrder" : "importance",
+      "children" : [ "r.4.1", "r.4.2", "r.4.3", "r.4.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Every command either adds objects, moves a reference, or both.",
+      "links" : [ {
+        "to" : "r.2.4",
+        "type" : "causes"
+      } ],
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>A notary's office that never amends a signed document. To \"change\" a contract, the notary drafts a new one and updates the index card that says which document is current. The superseded document stays in the vault.</p>\n<p>Committing files a new document and updates the card. Rebasing redrafts several documents and points the card at the new set. Resetting only rewrites the card.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>After <code>git reset --hard HEAD~1</code>, where is the commit you moved away from?</summary><p>Still in the object store, unreachable from the branch. The reflog records its hash.</p></details><details><summary>Why do rebased commits get new hashes even when their changes are identical?</summary><p>Each has a different parent, and a commit's hash covers its parents' hashes.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">\nflowchart LR\n  subgraph before[\"before rebase\"]\n    A1[\"A\"] --> B1[\"B\"] --> C1[\"C (feature)\"]\n    A1 --> D1[\"D (main)\"]\n  end\n  subgraph after[\"after rebase\"]\n    A2[\"A\"] --> D2[\"D (main)\"] --> B2[\"B'\"] --> C2[\"C' (feature)\"]\n    A2 --> Bo[\"B\"] --> Co[\"C, unreachable\"]\n  end\n</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Since objects cannot change, \"changing history\" always means building something new beside the old and repointing a name at it.</p>\n<table>\n<thead><tr><th>Command</th><th>New objects</th><th>Reference moved</th></tr></thead>\n<tbody>\n<tr><td><code>commit</code></td><td>one commit, plus changed trees and blobs</td><td>current branch, forward</td></tr>\n<tr><td><code>merge</code></td><td>one commit with two parents</td><td>current branch, forward</td></tr>\n<tr><td><code>rebase</code></td><td>a copy of each replayed commit</td><td>current branch, onto the copies</td></tr>\n<tr><td><code>reset</code></td><td>none</td><td>current branch, to any commit</td></tr>\n</tbody>\n</table>\n<p>The old commits stay in the store after a rebase or a reset. They are merely unreachable from the branch, which is why the reflog can lead you back to them.</p>\n<p>The one real risk is sharing: once other people have commits, moving your branch away from those commits leaves them holding a history yours no longer contains.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Commands that seem to rewrite history do one or both of two things: write new objects, and move a reference. Commit and merge add to the graph and move a branch forward. Rebase writes copies and moves the branch to them. Reset only moves a branch.",
+      "title" : "Changing history"
+    },
+    "r.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.1.1", "r.4.1.2", "r.4.1.3", "r.4.1.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "Committing adds a snapshot and advances the current branch to it.",
+      "title" : "Commit command"
+    },
+    "r.4.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "The index holds the tree your next commit will record.",
+      "title" : "The index"
+    },
+    "r.4.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "Staging a file writes its blob now and records it in the index.",
+      "title" : "Staging"
+    },
+    "r.4.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "Commit writes trees from the index, then a commit object naming them.",
+      "title" : "Writing the commit"
+    },
+    "r.4.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "Amend makes a new commit with the same parent, replacing the old tip.",
+      "title" : "Amending"
+    },
+    "r.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.2.1", "r.4.2.2", "r.4.2.3", "r.4.2.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "Merging joins two histories with a commit that has both as parents.",
+      "title" : "Merge"
+    },
+    "r.4.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "Git compares both tips against their merge base to combine changes.",
+      "title" : "Three-way merge"
+    },
+    "r.4.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "The result is recorded as one commit with both tips as parents.",
+      "title" : "The merge commit"
+    },
+    "r.4.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "When the current branch is an ancestor, the branch simply moves forward.",
+      "title" : "Fast-forward case"
+    },
+    "r.4.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "how-step",
+      "gist" : "You edit conflicting files, stage them, and commit to finish the merge.",
+      "title" : "Resolving conflicts"
+    },
+    "r.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.3.1", "r.4.3.2", "r.4.3.3", "r.4.3.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "Rebasing copies commits onto a new base, then moves the branch to the copies.",
+      "title" : "Rebase"
+    },
+    "r.4.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each commit's change is reapplied, producing a new commit with a new hash.",
+      "title" : "Replaying"
+    },
+    "r.4.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The originals remain, unreachable from the branch, until garbage collected.",
+      "title" : "Old commits"
+    },
+    "r.4.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A new parent means a new hash, even with an identical change.",
+      "title" : "Why hashes change"
+    },
+    "r.4.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Rebasing commits others already have forces them to reconcile two versions.",
+      "title" : "Shared history"
+    },
+    "r.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.4.1", "r.4.4.2", "r.4.4.3", "r.4.4.4" ],
+      "edgeType" : "kind-of",
+      "gist" : "Resetting moves the current branch to another commit, adding nothing.",
+      "title" : "Reset"
+    },
+    "r.4.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "kind-of",
+      "gist" : "Soft moves the branch only, leaving the index and files alone.",
+      "title" : "Soft"
+    },
+    "r.4.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "kind-of",
+      "gist" : "Mixed also resets the index to the target commit's tree.",
+      "title" : "Mixed"
+    },
+    "r.4.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "kind-of",
+      "gist" : "Hard also overwrites your files, discarding uncommitted changes.",
+      "title" : "Hard"
+    },
+    "r.4.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "kind-of",
+      "gist" : "Revert adds a new commit undoing a change, and moves nothing backward.",
+      "title" : "Reset versus revert"
+    }
+  },
+  "resolved" : { },
+  "root" : "r",
+  "status" : "ready",
+  "version" : 2
+}

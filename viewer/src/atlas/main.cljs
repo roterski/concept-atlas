@@ -1,0 +1,206 @@
+(ns atlas.main
+  "Entry point of the atlas viewer: loads map.json, keeps it current, and turns
+  keys and clicks into moves and requests.
+
+  The page never changes; the map does. A newer map.json is merged in place,
+  and the reader's position, format, detail level and unsent words stay put."
+  (:require [atlas.requests :as requests]
+            [atlas.state :as st :refer [state]]
+            [atlas.tree :as tree]
+            [atlas.view :as view]))
+
+(def poll-ms 1000)
+
+(declare actions)
+
+(defn- render! [] (view/render! actions))
+
+;; ---- moves --------------------------------------------------------------------------
+
+(defn- focus!
+  "Moves the focus to `id`, when the map has it. With `jump?`, the node left
+  behind goes on the back trail."
+  [id jump?]
+  (let [{:keys [atlas focus]} @state]
+    (when (and id (tree/node atlas id) (not= id focus))
+      (when focus
+        ;; remember which child we were in, so `down` from the parent comes back here
+        (when-let [p (tree/parent-id focus)]
+          (st/store! "last-child" (assoc (st/stored "last-child" {}) p focus)))
+        (when jump? (swap! state update :trail #(.concat % [focus]))))
+      (swap! state assoc :focus id)
+      (st/mark-seen! atlas id)
+      (st/write-hash!)
+      (render!)
+      (js/window.scrollTo 0 0))))
+
+(defn- up! [] (focus! (tree/parent-id (:focus @state)) false))
+
+(defn- down!
+  "To the child last visited from here, else the first."
+  []
+  (let [{:keys [atlas focus]} @state
+        kids (tree/children atlas focus)
+        last-visited (get (st/stored "last-child" {}) focus)]
+    (focus! (if (some #(= last-visited %) kids) last-visited (first kids)) false)))
+
+(defn- sideways! [step] (focus! (tree/sibling (:atlas @state) (:focus @state) step) false))
+
+(defn- read-on!
+  "Next (1) or previous (-1) node in depth-first order."
+  [step]
+  (let [order (tree/reading-order (:atlas @state))]
+    (focus! (get order (+ (.indexOf order (:focus @state)) step)) false)))
+
+(defn- back! []
+  (let [trail (:trail @state)]
+    (when (seq trail)
+      (swap! state assoc :trail (.slice trail 0 -1))
+      (focus! (last trail) false))))
+
+;; ---- format and detail ----------------------------------------------------------------
+
+(defn- set-format! [kind]
+  (swap! state assoc :format kind)
+  (st/write-hash!)
+  (render!))
+
+(defn- set-detail! [detail]
+  (swap! state assoc :detail detail)
+  (st/write-hash!)
+  (render!))
+
+(defn- step-detail! [step]
+  (let [i (+ (.indexOf st/details (:detail @state)) step)]
+    (when-let [d (get st/details i)] (set-detail! d))))
+
+(defn- focused-node [] (tree/node (:atlas @state) (:focus @state)))
+
+(defn- pick-kind!
+  "Shows `kind` when the focused node has it. Otherwise asks for it, once, and
+  leaves the view as it is: the sticky format is what the reader chose to read."
+  [kind]
+  (when kind
+    (cond
+      (some #(= kind %) (view/ready-kinds (focused-node))) (set-format! kind)
+      (view/requested? (:atlas @state) (:focus @state) kind) nil
+      :else (do (requests/send-now! {:type "rerepresent" :node (:focus @state) :kind kind})
+                (render!)))))
+
+(defn- cycle-format! []
+  (let [ready (view/ready-kinds (focused-node))
+        i (.indexOf ready (view/shown-kind (focused-node)))]
+    (when (seq ready) (set-format! (get ready (mod (inc i) (count ready)))))))
+
+;; ---- requests ---------------------------------------------------------------------------
+
+(defn- compose!
+  "Takes what the reader typed: a question or flag joins the round, a note is
+  saved, a re-represent request goes at once."
+  []
+  (let [box (js/document.getElementById "atlas-compose-text")
+        kind (.-value (js/document.getElementById "atlas-compose-type"))
+        text (.trim (.-value box))
+        node (:focus @state)]
+    (when (seq text)
+      (case kind
+        "comment" (requests/save-comment! node text)
+        "rerepresent" (requests/send-now! {:type "rerepresent" :node node
+                                           :kind (view/shown-kind (focused-node)) :text text})
+        (requests/add-draft! {:type kind :node node :text text}))
+      (set! (.-value box) "")
+      (st/store! "composer" "")
+      (render!))))
+
+(def actions
+  {:go! (fn [id kind]
+          (when kind (swap! state assoc :format kind))
+          (focus! id true)
+          (when kind (st/write-hash!) (render!)))
+   :go-link! (fn [id] (focus! id true))
+   :set-format! set-format!
+   :set-detail! set-detail!
+   :request-kind! pick-kind!
+   :expand! (fn [] (requests/send-now! {:type "expand" :node (:focus @state)}) (render!))
+   :compose! compose!
+   :composer-typed! (fn [text] (st/store! "composer" text))
+   :remove-draft! (fn [id] (requests/remove-draft! id) (render!))
+   :send-round! (fn [] (requests/send-round!) (render!))
+   :finish! (fn [] (requests/finish!) (render!))
+   :toggle-overview! (fn [] (swap! state update :overview not) (render!))})
+
+;; ---- keys -------------------------------------------------------------------------------
+
+(defn- typing? [e]
+  (let [t (.-target e)]
+    (or (contains? #{"INPUT" "TEXTAREA" "SELECT"} (.-tagName t)) (.-isContentEditable t))))
+
+(defn- on-key [e]
+  (when-not (or (typing? e) (.-metaKey e) (.-ctrlKey e) (.-altKey e) (nil? (:focus @state)))
+    (let [k (.-key e)
+          move (case k
+                 ("ArrowUp" "k") up!
+                 ("ArrowDown" "j") down!
+                 ("ArrowLeft" "h") #(sideways! -1)
+                 ("ArrowRight" "l") #(sideways! 1)
+                 "n" #(read-on! 1)
+                 "p" #(read-on! -1)
+                 ("+" "=") #(step-detail! 1)
+                 "-" #(step-detail! -1)
+                 "f" cycle-format!
+                 "o" (:toggle-overview! actions)
+                 "Backspace" back!
+                 "Escape" #(when (:overview @state) ((:toggle-overview! actions)))
+                 (when (re-matches #"[1-7]" k) #(pick-kind! (get view/kinds (dec (parse-long k))))))]
+      (when move
+        (.preventDefault e)
+        (move)))))
+
+;; ---- the map ------------------------------------------------------------------------------
+
+(defn- adopt!
+  "Takes a newer atlas. The focus stays where it is; it falls back to the root
+  only when its node is gone, or there was none yet."
+  [atlas]
+  (let [{:keys [focus]} @state
+        wanted (or focus (:node (st/read-hash)))
+        keep (if (and wanted (tree/node atlas wanted)) wanted (:root atlas))]
+    (swap! state assoc :atlas atlas :focus keep)
+    (when (and keep (not= keep focus))
+      (st/mark-seen! atlas keep)
+      (st/write-hash!))
+    (render!)))
+
+(defn ^:async poll!
+  "Fetches map.json and adopts it when its version is newer than the one shown."
+  []
+  (try
+    (let [r (js-await (js/fetch "map.json" {:cache "no-store"}))]
+      (when (.-ok r)
+        (let [atlas (js-await (.json r))
+              shown (:atlas @state)]
+          (when (or (nil? shown) (> (:version atlas) (:version shown)))
+            (adopt! atlas)))))
+    (catch :default _ nil)))
+
+(defn- restore-view!
+  "Format and detail from the URL hash, when it names valid ones."
+  []
+  (let [{:keys [format detail]} (st/read-hash)]
+    (when (some #(= format %) view/kinds) (swap! state assoc :format format))
+    (when (some #(= detail %) st/details) (swap! state assoc :detail detail))))
+
+(defn ^:async start! []
+  (view/mount! actions)
+  (restore-view!)
+  (.addEventListener js/document "keydown" on-key)
+  (.addEventListener js/window "hashchange"
+                     (fn [_]
+                       (restore-view!)
+                       (let [id (:node (st/read-hash))]
+                         (if (and id (not= id (:focus @state))) (focus! id true) (render!)))))
+  (js-await (requests/load-sent!))
+  (js-await (poll!))
+  (js/setInterval poll! poll-ms))
+
+(start!)

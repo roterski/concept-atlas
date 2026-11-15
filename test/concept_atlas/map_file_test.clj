@@ -1,0 +1,46 @@
+(ns concept-atlas.map-file-test
+  (:require [babashka.fs :as fs]
+            [cheshire.core :as json]
+            [clojure.test :refer [deftest is]]
+            [concept-atlas.map-file :as map-file]
+            [concept-atlas.patch :as patch]
+            [concept-atlas.test-support :refer [ctx new-map! node-op temp-root]]))
+
+(defn- apply! [dir ops] (map-file/update! dir #(patch/apply-ops % ops ctx)))
+
+(deftest concurrent-updates-all-land
+  (let [dir (new-map! (temp-root) "m")]
+    (apply! dir [(node-op "r")])
+    ;; four patches written against the same version, touching different nodes
+    (run! deref (doall (for [i (range 1 5)] (future (apply! dir [(node-op (str "r." i))])))))
+    (let [atlas (map-file/read-atlas dir)]
+      (is (= 5 (get atlas "version")) "one version per update, none lost")
+      (is (= #{"r.1" "r.2" "r.3" "r.4"} (set (get-in atlas ["nodes" "r" "children"]))))
+      (is (not (fs/exists? (fs/path dir "map.lock"))) "the lock is released"))))
+
+(deftest a-reader-never-sees-a-partial-file
+  (let [dir (new-map! (temp-root) "m")
+        _ (apply! dir [(node-op "r")])
+        stop (atom false)
+        reads (atom 0)
+        bad (atom 0)
+        reader (future (while (not @stop)
+                         (try (json/parse-string (slurp (fs/file (map-file/file dir))))
+                              (swap! reads inc)
+                              (catch Exception _ (swap! bad inc)))))]
+    (dotimes [i 100]
+      (apply! dir [{"op" "setGlossary" "glossary" {(str "term-" i) (apply str (repeat 2000 "x"))}}]))
+    (reset! stop true)
+    @reader
+    (is (zero? @bad))
+    (is (> @reads 100) "the reader really was reading throughout")
+    (is (= 101 (get (map-file/read-atlas dir) "version")))))
+
+(deftest an-update-that-changes-nothing-writes-nothing
+  (let [dir (new-map! (temp-root) "m")
+        before (slurp (fs/file (map-file/file dir)))]
+    (is (nil? (:atlas (apply! dir [{"op" "fill" "id" "nope"}]))))
+    (is (= before (slurp (fs/file (map-file/file dir)))))))
+
+(deftest a-missing-map-is-a-caller-error
+  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no map at" (map-file/read-atlas (temp-root)))))

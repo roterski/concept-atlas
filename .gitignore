@@ -1,0 +1,11 @@
+.lsp/
+.clj-kondo/
+.cpcache/
+.portal/
+node_modules/
+build/
+.venv/
+__pycache__/
+.DS_Store
+# html-channel writes these while a map or a decision page is open
+ai/html-channel/**/.check/

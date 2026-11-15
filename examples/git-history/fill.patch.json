@@ -1,0 +1,148 @@
+[
+ {
+  "op": "fill",
+  "id": "r",
+  "summary": "Git never edits history in place. It stores each state of your project as an immutable snapshot, links every snapshot to the ones before it, and keeps a few small names that say which snapshot is the latest. Every command you run adds snapshots, moves a name, or both.",
+  "representations": {
+   "explanation": {
+    "format": "html",
+    "body": "<p>A Git repository holds two kinds of things, and nothing else.</p>\n<ul>\n<li><strong>Objects</strong> are the content: files, directories and commits. An object is written once and never changed, and its name is the hash of what it contains.</li>\n<li><strong>References</strong> are the names: branches, tags and <code>HEAD</code>. A reference is a tiny file holding one hash.</li>\n</ul>\n<p>Each commit is a full snapshot of the project plus the hashes of its parent commits. Those parent links join the commits into a graph, and that graph <em>is</em> the history. A branch is just the name of one commit in it; the branch's history is whatever you reach by walking back from there.</p>\n<p>So when a command seems to change history, look for two effects only: which new objects it wrote, and which reference it moved. Nothing else can happen, which is why almost any mistake can be undone by moving a reference back.</p>"
+   },
+   "analogy": {
+    "format": "html",
+    "body": "<p>Think of a museum archive of dated photographs. Every photograph is developed once and never retouched, and each has the previous photograph's catalogue number written on its back, so any print leads you to the whole series before it.</p>\n<p>Branches are sticky notes saying \"latest\" stuck on particular prints. Taking a new photograph files a new print and moves one note onto it. Moving a note to an older print loses nothing: the newer prints are still in the drawer, only harder to find without a note.</p>"
+   },
+   "diagram": {
+    "format": "html",
+    "body": "<pre data-viz=\"mermaid\">\nflowchart RL\n  C3[\"commit C3\"] --> C2[\"commit C2\"] --> C1[\"commit C1\"]\n  main([\"main\"]) -.-> C3\n  HEAD([\"HEAD\"]) -.-> main\n  C3 --> T3[\"tree: project at C3\"]\n  T3 --> B1[\"blob: README\"]\n  T3 --> B2[\"blob: app.py\"]\n</pre>\n<p>Solid arrows are hashes stored inside objects. Dotted arrows are references, which can move.</p>"
+   },
+   "check": {
+    "format": "html",
+    "body": "<details><summary>What are the only two things a Git command can do to a repository?</summary><p>Write new objects and move references. Existing objects are never modified.</p></details><details><summary>You moved a branch to an older commit. Are the newer commits gone?</summary><p>No. They are still stored, just no longer reachable from that branch. Pointing a reference at them brings them back.</p></details>"
+   }
+  }
+ },
+ {
+  "op": "fill",
+  "id": "r.1",
+  "summary": "Git's store is a set of objects, each written once and named by the hash of its own content. There are four kinds: blobs for file content, trees for directories, commits for snapshots, and annotated tags. Because the name comes from the content, identical content is stored once and nothing can change without its name changing.",
+  "representations": {
+   "explanation": {
+    "format": "html",
+    "body": "<p>When Git stores something, it prepends a short header (the object's kind and size), hashes the result, and saves the compressed bytes under that hash. The hash is the object's only name.</p>\n<p>Three consequences follow, and most of Git's behaviour comes from them:</p>\n<ul>\n<li><strong>Objects are immutable.</strong> Editing an object would change its hash, so the edit is a new object and the old one is untouched.</li>\n<li><strong>Identical content is stored once.</strong> A file that is the same in a thousand commits is one blob, referenced a thousand times.</li>\n<li><strong>A name vouches for everything beneath it.</strong> A commit's hash covers its tree's hash, which covers every file's hash. If a commit hash matches, the entire snapshot matches.</li>\n</ul>\n<p>The four kinds differ only in what they contain: a blob holds bytes, a tree holds names pointing at blobs and trees, a commit holds a tree plus parents, and an annotated tag holds a pointer plus a message.</p>"
+   },
+   "analogy": {
+    "format": "html",
+    "body": "<p>Picture a left-luggage office where the ticket number is computed from the contents of the bag. Hand in the same contents twice and you get the same ticket, so the office keeps a single bag. Nobody can swap what is inside a bag without the ticket no longer matching.</p>\n<p>A tree is a bag holding only tickets with labels on them. A commit is a bag holding one ticket for a tree, plus the tickets of earlier commits.</p>"
+   },
+   "diagram": {
+    "format": "html",
+    "body": "<pre data-viz=\"mermaid\">\nflowchart TD\n  C[\"commit a1b2…\"] --> T[\"tree 9f3e…\"]\n  T -->|README| B1[\"blob 5d41…\"]\n  T -->|src| T2[\"tree 77aa…\"]\n  T2 -->|app.py| B2[\"blob c0ff…\"]\n  T2 -->|util.py| B3[\"blob 1e2d…\"]\n</pre>"
+   },
+   "example": {
+    "format": "markdown",
+    "body": "You can watch an object being named. Hash some content without storing it:\n\n```\n$ echo 'hello' | git hash-object --stdin\nce013625030ba8dba906f756967f9e9ca394464a\n```\n\nRun it on any machine, in any repository, and the answer is the same: the name depends on the content alone.\n\nThen read real objects back by name:\n\n- `git cat-file -t <hash>` prints the kind: `blob`, `tree`, `commit` or `tag`.\n- `git cat-file -p <hash>` prints the content. On a commit you see a `tree` line, `parent` lines, the author and the message."
+   },
+   "formal": {
+    "format": "html",
+    "body": "<p>For an object of kind <em>k</em> whose content is the byte string <em>c</em>:</p>\n<pre data-viz=\"katex\">\\mathrm{id} = \\mathrm{SHA1}\\big(k \\,\\Vert\\, \\texttt{\" \"} \\,\\Vert\\, \\mathrm{len}(c) \\,\\Vert\\, \\texttt{0x00} \\,\\Vert\\, c\\big)</pre>\n<p>Here <span data-viz=\"katex\">\\Vert</span> is concatenation and the length is written in decimal. Newer repositories may use SHA-256 in place of SHA-1; the construction is the same.</p>"
+   },
+   "check": {
+    "format": "html",
+    "body": "<details><summary>Two commits contain an identical 2 MB file. How many copies of its content does Git store?</summary><p>One blob. Both commits' trees point at the same hash.</p></details><details><summary>Why can't an object be edited in place?</summary><p>Its name is the hash of its content, so different content is by definition a different object.</p></details><details><summary>What does matching a commit hash tell you about the files in that commit?</summary><p>That every file is identical: the commit hash covers the tree hash, which covers every blob hash.</p></details>"
+   }
+  }
+ },
+ {
+  "op": "fill",
+  "id": "r.2",
+  "summary": "Each commit stores the hashes of its parent commits. Following those links from any commit reaches everything that came before it, and that set of reachable commits is what Git means by history. Branching and merging are simply shapes this graph takes.",
+  "representations": {
+   "explanation": {
+    "format": "html",
+    "body": "<p>A commit records its parents, never its children. Links therefore point only backward, and since a commit's hash covers its parents' hashes, no commit can be added <em>before</em> an existing one without changing every hash after it.</p>\n<p>History is defined by walking these links. \"The history of <code>main</code>\" means: start at the commit <code>main</code> names and collect everything reachable. Commands such as <code>git log</code> do exactly this walk.</p>\n<ul>\n<li>A commit with <strong>one parent</strong> extends a line of work.</li>\n<li>Two commits sharing a parent are a <strong>fork</strong>: work has diverged.</li>\n<li>A commit with <strong>two parents</strong> is a <strong>merge</strong>: both lines are in its history.</li>\n</ul>\n<p>A commit that no reference can reach is not deleted at once. It stays in the store, invisible to ordinary commands, until garbage collection removes it weeks later.</p>"
+   },
+   "analogy": {
+    "format": "html",
+    "body": "<p>A family tree in which each person's record lists their parents and nothing else. To find someone's ancestry you start at them and follow the parent entries upward; you never need a list of children.</p>\n<p>A merge is a person with two parents, joining two families. And a record that no living person's ancestry leads to still exists in the archive, but nobody will come across it by tracing a family.</p>"
+   },
+   "diagram": {
+    "format": "html",
+    "body": "<pre data-viz=\"mermaid\">\ngitGraph\n  commit id: \"A\"\n  commit id: \"B\"\n  branch feature\n  commit id: \"C\"\n  commit id: \"D\"\n  checkout main\n  commit id: \"E\"\n  merge feature id: \"M\"\n</pre>\n<p>M has two parents, E and D. Everything from A to E is reachable from M.</p>"
+   },
+   "check": {
+    "format": "html",
+    "body": "<details><summary>Does commit B know that commit C was built on top of it?</summary><p>No. Only C records B as its parent; B is unchanged.</p></details><details><summary>What exactly is “the history of a branch”?</summary><p>Every commit reachable from the branch's tip by following parent links.</p></details>"
+   }
+  }
+ },
+ {
+  "op": "fill",
+  "id": "r.3",
+  "summary": "A reference is a name that holds the hash of one commit. Branches are references that move as you commit, tags are references that stay put, and HEAD says which branch you are on. Creating, moving or deleting a reference touches no objects at all.",
+  "representations": {
+   "explanation": {
+    "format": "html",
+    "body": "<p>Hashes are unusable as everyday names, so Git keeps references: small files, each containing one hash. <code>.git/refs/heads/main</code> is the branch <code>main</code>, and its whole content is the hash of the branch's tip.</p>\n<p>The kinds of reference differ only in who moves them:</p>\n<ul>\n<li>A <strong>branch</strong> moves forward automatically when you commit while on it.</li>\n<li>A <strong>tag</strong> is not moved by any ordinary command; it marks a release or another fixed point.</li>\n<li><strong>HEAD</strong> usually holds the <em>name</em> of a branch, and that is how Git knows which branch to advance.</li>\n<li>A <strong>remote-tracking branch</strong> such as <code>origin/main</code> is moved only by fetching and pushing.</li>\n</ul>\n<p>Because a reference is only a pointer, creating a branch costs one tiny file, and deleting a branch deletes a name, never a commit.</p>"
+   },
+   "analogy": {
+    "format": "html",
+    "body": "<p>Bookmarks in a very long book whose pages can never be torn out. A branch is the bookmark you move forward as you read. A tag is a bookmark you glue in place at an important page. HEAD is your finger, resting on whichever bookmark you are currently following.</p>\n<p>Adding, moving or removing a bookmark changes nothing about the pages.</p>"
+   },
+   "diagram": {
+    "format": "html",
+    "body": "<pre data-viz=\"mermaid\">\nflowchart RL\n  C3[\"C3\"] --> C2[\"C2\"] --> C1[\"C1\"]\n  HEAD([\"HEAD\"]) -.-> main([\"main\"])\n  main -.-> C3\n  origin([\"origin/main\"]) -.-> C2\n  v1([\"tag v1.0\"]) -.-> C1\n</pre>"
+   },
+   "check": {
+    "format": "html",
+    "body": "<details><summary>What does creating a branch copy?</summary><p>Nothing. It writes one file holding a commit hash.</p></details><details><summary>How does Git know which branch to move when you commit?</summary><p>HEAD holds the name of the current branch; the new commit's hash is written into that branch.</p></details>"
+   }
+  }
+ },
+ {
+  "op": "fill",
+  "id": "r.4",
+  "summary": "Commands that seem to rewrite history do one or both of two things: write new objects, and move a reference. Commit and merge add to the graph and move a branch forward. Rebase writes copies and moves the branch to them. Reset only moves a branch.",
+  "representations": {
+   "explanation": {
+    "format": "html",
+    "body": "<p>Since objects cannot change, \"changing history\" always means building something new beside the old and repointing a name at it.</p>\n<table>\n<thead><tr><th>Command</th><th>New objects</th><th>Reference moved</th></tr></thead>\n<tbody>\n<tr><td><code>commit</code></td><td>one commit, plus changed trees and blobs</td><td>current branch, forward</td></tr>\n<tr><td><code>merge</code></td><td>one commit with two parents</td><td>current branch, forward</td></tr>\n<tr><td><code>rebase</code></td><td>a copy of each replayed commit</td><td>current branch, onto the copies</td></tr>\n<tr><td><code>reset</code></td><td>none</td><td>current branch, to any commit</td></tr>\n</tbody>\n</table>\n<p>The old commits stay in the store after a rebase or a reset. They are merely unreachable from the branch, which is why the reflog can lead you back to them.</p>\n<p>The one real risk is sharing: once other people have commits, moving your branch away from those commits leaves them holding a history yours no longer contains.</p>"
+   },
+   "analogy": {
+    "format": "html",
+    "body": "<p>A notary's office that never amends a signed document. To \"change\" a contract, the notary drafts a new one and updates the index card that says which document is current. The superseded document stays in the vault.</p>\n<p>Committing files a new document and updates the card. Rebasing redrafts several documents and points the card at the new set. Resetting only rewrites the card.</p>"
+   },
+   "diagram": {
+    "format": "html",
+    "body": "<pre data-viz=\"mermaid\">\nflowchart LR\n  subgraph before[\"before rebase\"]\n    A1[\"A\"] --> B1[\"B\"] --> C1[\"C (feature)\"]\n    A1 --> D1[\"D (main)\"]\n  end\n  subgraph after[\"after rebase\"]\n    A2[\"A\"] --> D2[\"D (main)\"] --> B2[\"B'\"] --> C2[\"C' (feature)\"]\n    A2 --> Bo[\"B\"] --> Co[\"C, unreachable\"]\n  end\n</pre>"
+   },
+   "check": {
+    "format": "html",
+    "body": "<details><summary>After <code>git reset --hard HEAD~1</code>, where is the commit you moved away from?</summary><p>Still in the object store, unreachable from the branch. The reflog records its hash.</p></details><details><summary>Why do rebased commits get new hashes even when their changes are identical?</summary><p>Each has a different parent, and a commit's hash covers its parents' hashes.</p></details>"
+   }
+  }
+ },
+ {
+  "op": "addQA",
+  "id": "r.1",
+  "q": "Is a commit a diff?",
+  "format": "html",
+  "a": "<p>No. A commit points at a tree holding the complete project. Git computes differences when you ask for them, by comparing two trees.</p>"
+ },
+ {
+  "op": "addLink",
+  "from": "r.4",
+  "to": "r.2.4",
+  "type": "causes"
+ },
+ {
+  "op": "addLink",
+  "from": "r.3",
+  "to": "r.1",
+  "type": "prerequisite"
+ },
+ {
+  "op": "setStatus",
+  "status": "ready"
+ }
+]

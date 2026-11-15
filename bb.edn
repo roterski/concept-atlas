@@ -1,0 +1,51 @@
+{:paths ["src" "resources"]
+ :min-bb-version "1.13.220"
+ ;; html-channel is used as a library, by concept-atlas.channel alone.
+ ;; The sha is html-channel 0.4.0; its store and registry are not a documented interface.
+ :deps {io.github.roterski/html-channel {:git/sha "2fdb036b8b1d156ceeb0c171a5e951d4e89896e5"}}
+ :bbin/bin {concept-atlas {:main-opts ["-m" "concept-atlas.cli"]}}
+
+ :tasks
+ {build {:doc "Compile viewer/ -> resources/concept_atlas/viewer/; copy ATLAS.md and the skill (needs `npm i` once)"
+         :requires ([babashka.fs :as fs]
+                    [clojure.string :as str])
+         :task (let [out "resources/concept_atlas/viewer"
+                     assets (str out "/viewer")]
+                 (fs/delete-tree "build")
+                 ;; sorted: squint's gensym counter runs across files, so compile order shows in the output
+                 (apply shell "npx squint compile --paths viewer/src --output-dir build"
+                        (sort (map str (fs/glob "viewer/src" "**.cljs"))))
+                 (fs/delete-tree out)
+                 (fs/create-dirs assets)
+                 ;; make modules self-contained: point each at the local copy of squint core
+                 (doseq [f (fs/glob "build" "**.mjs")
+                         :let [rel (str (fs/relativize "build" f))
+                               depth (count (filter #{\/} rel))
+                               core (str (if (zero? depth) "./" (apply str (repeat depth "../"))) "squint-core.js")
+                               dest (fs/path assets rel)]]
+                   (fs/create-dirs (fs/parent dest))
+                   (spit (fs/file dest) (str/replace (slurp (fs/file f)) "'squint-cljs/core.js'" (str "'" core "'"))))
+                 (fs/copy "node_modules/squint-cljs/src/squint/core.js" (fs/path assets "squint-core.js"))
+                 (fs/copy "viewer/atlas.css" (fs/path assets "atlas.css"))
+                 (fs/copy "viewer/atlas.html" (fs/path out "atlas.html"))
+                 ;; `new` copies exactly these files into a map's directory
+                 (spit (str out "/files.edn")
+                       (pr-str (vec (sort (for [f (fs/glob out "**")
+                                                :when (and (fs/regular-file? f) (not= "files.edn" (str (fs/file-name f))))]
+                                            (str (fs/relativize out f)))))))
+                 ;; `guide` prints ATLAS.md from the classpath
+                 (fs/copy "ATLAS.md" "resources/concept_atlas/ATLAS.md" {:replace-existing true})
+                 (println "built" out))}
+
+  example {:doc "Rebuild examples/git-history/map.json from its patches"
+           :extra-paths ["test"]
+           :requires ([concept-atlas.example :as example])
+           :task (example/-main)}
+
+  ;; bb.edn supplies html-channel as a dependency, so the tests run inside this task and not under a bare -cp
+  test {:doc "Unit tests, then the schema and browser end-to-end tests (needs .venv with playwright and jsonschema)"
+        :extra-paths ["test"]
+        :requires ([concept-atlas.test-runner :as runner])
+        :task (do (when-not (runner/passed?) (System/exit 1))
+                  (doseq [t ["test/schema.py" "test/loop.py"]]
+                    (shell ".venv/bin/python" t)))}}}

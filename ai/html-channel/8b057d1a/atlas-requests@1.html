@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>concept-zipper: requests after html-channel 0.4.0</title>
+<link rel="stylesheet" href="/_kit/decide.css">
+<script src="/_kit/boot.js"></script>
+<script type="module" src="/_kit/decide.mjs"></script>
+<meta name="hc-libs" content="mermaid">
+<style>
+  body { max-width: 78rem; }
+  .wide { overflow-x: auto; margin: .75rem 0; }
+  .wide table { min-width: 62rem; font-size: .9em; }
+  .wide th, .wide td { vertical-align: top; }
+  .wide td:first-child { min-width: 14rem; }
+  .ask { margin: .75rem 0 2.5rem; padding: .9rem 1rem; border: 1px solid var(--hc-line); border-radius: 8px; background: var(--hc-card); }
+  .ask p { margin: 0 0 .6rem; }
+  .ask textarea { width: 100%; box-sizing: border-box; margin-top: .6rem; }
+  .ask button { margin: 0 .4rem .4rem 0; }
+  .rec { color: var(--hc-good); font-weight: 600; }
+  .rej { color: var(--hc-bad); font-weight: 600; }
+  .origin { color: var(--hc-muted); }
+  .lede { max-width: 52rem; }
+</style>
+</head>
+<body>
+<div id="decide-offline" style="position:sticky;top:0;background:#fef3c7;color:#78350f;border:1px solid #f59e0b;padding:.6rem .9rem;border-radius:6px;margin-bottom:1rem;font:14px system-ui">
+  <strong>html-channel server is not running</strong>: your answers won't be saved.
+  Start it with <code>html-channel serve</code> in the project; this notice then disappears on its own.
+</div>
+
+<h1>Requests, after html-channel 0.4.0</h1>
+
+<div class="lede">
+<p><strong>The new background wait reopens choice 2 and raises four smaller ones.</strong>
+Your other seven choices stand. An unanswered question stays open: I won't assume its recommendation.</p>
+</div>
+
+<h2>What changed underneath</h2>
+<div class="lede">
+<ul>
+  <li><code>html-channel wait</code> runs in the background, and its exit wakes the agent, so the chat stays free while a map is open. <span class="origin">Origin: commit 2fdb036.</span></li>
+  <li>On a page whose revision never changes, a wait reports only requests made after it started. A request made while the agent is busy wakes nothing. <span class="origin">Origin: my test on 0.4.0.</span></li>
+  <li>Every request stays on record in the decisions, whether or not a wait saw it. <span class="origin">Origin: my test.</span></li>
+  <li>The wait's output carries no "rewrite the page" hint, but CONVENTION.md and the <code>#html</code> prompt still say to rewrite on <code>deeper</code>. <span class="origin">Origin: my test; commit 50c7f43.</span></li>
+  <li>Channels are removed, so the earlier shared point "fix the channel event quoting" is dropped. <span class="origin">Origin: commit 2fdb036.</span></li>
+</ul>
+</div>
+
+<h2>1. How requests reach the agent</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>html-channel change</th><th>Request made while the agent is busy</th><th>Chat free while the map is open</th><th>Survives a restart or a new conversation</th><th>What the agent gets on waking</th><th>Pull toward rewriting the page</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. html-channel's wait, map as cursor.</strong> The agent starts <code>html-channel wait</code>, then asks the CLI which requests the map has not resolved.</td>
+  <td>None</td><td>Caught only if the agent starts the wait before it checks; the other order can lose one until the next click</td><td>Yes</td><td>Yes: the map records resolved ids</td><td>Every decision on the page, each time</td><td>Present: the status is <code>deeper</code>, which <code>#html</code> says to answer with a rewrite</td>
+  <td class="origin">Your earlier choice 2A, moved from <code>ask_human</code> to the new wait</td></tr>
+<tr><td><strong>B. concept-zipper's own wait.</strong> <code>concept-zipper wait &lt;map&gt;</code> runs in the background and exits whenever the map has an unresolved request, printing just those requests with their context (path, node summary, sibling gists). <span class="rec">Recommended</span></td>
+  <td>None; it reads decisions through html-channel's code as a library</td><td>Caught: it compares against the map, not against its start time</td><td>Yes</td><td>Yes: the map is the only cursor</td><td>Only the open requests, already packed with the context the spec asks for</td><td>None: no <code>deeper</code> status, no html-channel wording</td>
+  <td class="origin">Earlier candidate 2C, re-scored: html-channel's wait shows a background command can wake the agent; the context bundle comes from the spec</td></tr>
+<tr><td><strong>C. A cursor option on html-channel's wait.</strong> The wait prints a position, and the next wait takes <code>--from</code> that position.</td>
+  <td>Small: one option and one output field</td><td>Caught, if the agent passes the position on</td><td>Yes</td><td>No: the position lives in the agent's context; the map cursor is still needed as a fallback</td><td>Every decision on the page, each time</td><td>Present, as in A</td>
+  <td class="origin">My inference from <code>ask_human</code>'s cursor, which the new wait lacks</td></tr>
+<tr><td><strong>D. A "live" page kind in html-channel.</strong> A meta tag marks the page; html-channel keeps the cursor on disk and words its output for data updates.</td>
+  <td>Moderate: cursor storage, wording in the wait, CONVENTION and <code>#html</code></td><td>Caught</td><td>Yes</td><td>Yes</td><td>Unserved targets, without map context</td><td>None, once the wording is changed</td>
+  <td class="origin">Earlier candidate 2B, extended to the new wait</td></tr>
+<tr><td><strong>E. <code>ask_human</code>, as first chosen.</strong> <span class="rej">Blocks the chat</span></td>
+  <td>None</td><td>Caught within one process</td><td>No</td><td>Partly: the map cursor covers a restart</td><td>Every decision on the page, plus a hint to rewrite it</td><td>Strongest: the hint says so in every result</td>
+  <td class="origin">The design as chosen before 0.4.0; spike 1</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How do requests reach the agent?</strong> I recommend B: it closes the busy-agent gap without relying on the agent's ordering, and building the context bundle belongs in the CLI that already owns the map.</p>
+  <button data-decision="requests2" data-choice="A-hc-wait-map-cursor">A. html-channel wait</button>
+  <button data-decision="requests2" data-choice="B-own-wait">B. Own wait</button>
+  <button data-decision="requests2" data-choice="C-wait-cursor-option">C. Cursor option</button>
+  <button data-decision="requests2" data-choice="D-live-kind">D. Live page kind</button>
+  <button data-decision="requests2" data-choice="E-ask-human">E. ask_human</button>
+  <button data-clear="requests2">Clear</button>
+  <textarea rows="2" data-decision="requests2-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>2. What the viewer records for a request</h2>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Works with which answers to question 1</th><th>State that can go stale</th><th>Fallback when the client can't wake the agent</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Every request is a Deeper target with a unique id.</strong> Expand is <code>req-7</code>, "Send round" is <code>round-3</code>; the content sits under that id. Done is never used. <span class="rec">Recommended</span></td>
+  <td>All five</td><td>None: targets are never cleared, and the map says which are resolved</td><td>The user says "done" in chat; the agent asks the CLI for open requests</td>
+  <td class="origin">Your earlier choice 2A</td></tr>
+<tr><td><strong>B. "Send round" is Done.</strong> Expands are Deeper targets; the viewer clears Done once the map shows the round resolved.</td>
+  <td>All five</td><td>Done: if the tab closes before the viewer clears it, every later wait returns at once</td><td>The same</td>
+  <td class="origin">html-channel's own meaning of Done; stale Done seen in spike 1 and my 0.4.0 test</td></tr>
+<tr><td><strong>C. Plain decisions only.</strong> Requests are ordinary answers (<code>req-7</code>), with no Deeper target at all.</td>
+  <td>Only B: html-channel's waits wake on Done and Deeper alone</td><td>None</td><td>The same</td>
+  <td class="origin">My inference: with an own wait, Deeper is no longer needed</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>What does the viewer record?</strong> I recommend A: it keeps every answer to question 1 possible, including a later move to html-channel's own wait.</p>
+  <button data-decision="record" data-choice="A-all-deeper">A. All Deeper targets</button>
+  <button data-decision="record" data-choice="B-round-is-done">B. Round is Done</button>
+  <button data-decision="record" data-choice="C-plain-decisions">C. Plain decisions</button>
+  <button data-clear="record">Clear</button>
+  <textarea rows="2" data-decision="record-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>3. How a map session ends</h2>
+<p class="lede">A background wait has no timeout by default, and what happens to it when the conversation ends is not known.</p>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Leftover wait process</th><th>Reader's effort</th><th>Agent knows to wrap up</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. In chat only.</strong> The user tells the agent they are finished.</td>
+  <td>Left running if the user just closes the chat</td><td>Switch to the chat and type</td><td>Yes</td>
+  <td class="origin">Commit 2fdb036: the chat is free during a wait</td></tr>
+<tr><td><strong>B. In the viewer only.</strong> A "Finish" button sends an <code>end</code> request.</td>
+  <td>Left running if the tab is closed without it</td><td>One click</td><td>Yes</td>
+  <td class="origin">My inference, from question 2's request ids</td></tr>
+<tr><td><strong>C. Either, plus an idle timeout.</strong> Chat or the button ends it; the wait also exits after a set idle time and is not restarted. <span class="rec">Recommended</span></td>
+  <td>Gone after the timeout at the latest</td><td>One click, or nothing</td><td>Yes; after a timeout it reports that the map can be reopened</td>
+  <td class="origin">A and B combined; the timeout mirrors html-channel's <code>--max-wait</code></td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How does a session end?</strong> I recommend C: no path leaves a process behind, and the map is reopenable anyway.</p>
+  <button data-decision="end" data-choice="A-chat">A. Chat only</button>
+  <button data-decision="end" data-choice="B-button">B. Viewer only</button>
+  <button data-decision="end" data-choice="C-either-timeout">C. Either, plus timeout</button>
+  <button data-clear="end">Clear</button>
+  <textarea rows="2" data-decision="end-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>4. Requests made while the first map is still filling</h2>
+<p class="lede">You chose to open the viewer on the skeleton while subagents fill it. The session agent is occupied for about 100 s then.</p>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Reader's wait for such a request</th><th>What the reader sees</th><th>Tested</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. Queue them.</strong> The viewer marks the request "queued until the map is filled"; the agent serves it after the fills. <span class="rec">Recommended</span></td>
+  <td>Up to about 100 s, plus the expansion</td><td>The request, marked as queued</td><td>No; relies on question 1 catching requests made while busy</td>
+  <td class="origin">My inference from spike 2's timings</td></tr>
+<tr><td><strong>B. Interleave.</strong> The wait runs during the fills, and the agent serves requests between fill results.</td>
+  <td>About the expansion alone</td><td>The request, in progress</td><td>No; how a wake behaves while subagents run is unknown</td>
+  <td class="origin">My inference</td></tr>
+<tr><td><strong>C. Hold requests back.</strong> The viewer offers no requests until the map reports it is filled.</td>
+  <td>None: it can't be made</td><td>Navigation only, with a "filling" note</td><td>No</td>
+  <td class="origin">My inference; the simplest form</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>What happens to a request made during the fill?</strong> I recommend A: the reader's intent is kept, and nothing untested is needed beyond question 1.</p>
+  <button data-decision="filling" data-choice="A-queue">A. Queue</button>
+  <button data-decision="filling" data-choice="B-interleave">B. Interleave</button>
+  <button data-decision="filling" data-choice="C-hold-back">C. Hold back</button>
+  <button data-clear="filling">Clear</button>
+  <textarea rows="2" data-decision="filling-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>5. How <code>#atlas</code> relates to <code>#html</code></h2>
+<p class="lede">The <code>#html</code> prompt tells the agent to revise the page on <code>deeper</code>. An atlas page must never be revised, so the two prompts conflict when both are active.</p>
+<div class="wide"><table>
+<thead><tr><th>Candidate</th><th>Matches existing behaviors</th><th>The rewrite conflict</th><th>Without html-channel</th><th>Origin</th></tr></thead>
+<tbody>
+<tr><td><strong>A. <code>#atlas</code> works with <code>#html</code>.</strong> With <code>#html</code> it is the viewer; without, a nested markdown outline. <code>#html</code> gains one line, "With #atlas: never rewrite the page; follow ATLAS.md". <span class="rec">Recommended</span></td>
+  <td>Yes: <code>#explorable</code> and <code>#statecharts</code> work this way, and <code>#html</code> already has a "With #zoom" line</td><td>Settled in the <code>#html</code> prompt itself</td><td>A markdown outline</td>
+  <td class="origin">ai-behaviors' existing pattern, read in its prompts</td></tr>
+<tr><td><strong>B. <code>#atlas</code> stands alone.</strong> It always uses the viewer and does not need <code>#html</code>.</td>
+  <td>No: it would be the first behavior to use html-channel directly</td><td>Absent when <code>#html</code> is off; unresolved when the user adds both</td><td>The agent says so and stops, or falls back to markdown</td>
+  <td class="origin">My inference: one tag for one outcome</td></tr>
+</tbody></table></div>
+<div class="ask">
+  <p><strong>How does <code>#atlas</code> relate to <code>#html</code>?</strong> I recommend A: it follows the pattern you already use, and it puts the conflict's fix where the conflicting text is.</p>
+  <button data-decision="with-html" data-choice="A-with-html">A. Works with #html</button>
+  <button data-decision="with-html" data-choice="B-standalone">B. Stands alone</button>
+  <button data-clear="with-html">Clear</button>
+  <textarea rows="2" data-decision="with-html-note" placeholder="Another answer, or a comment"></textarea>
+</div>
+
+<h2>Anything else</h2>
+<div class="ask">
+  <p>Objections, missing candidates, or earlier choices you now want to revisit.</p>
+  <textarea rows="4" data-decision="notes" placeholder="Notes"></textarea>
+</div>
+
+<script>document.addEventListener("click",e=>{const c=e.target.closest("[data-clear]"),b=e.target.closest("button[data-choice].chosen:not([data-decision=status])"),id=c?c.dataset.clear:b?.dataset.decision;if(id){e.stopPropagation();htmlChannel.record(id,null)}},true)</script>
+
+<button data-decision="status" data-choice="done">Done</button>
+</body>
+</html>
