@@ -1,0 +1,1384 @@
+{
+  "audience" : "A developer comfortable with Clojure and babashka who wants a working model of this codebase",
+  "concept" : "How the concept-atlas repo works",
+  "glossary" : {
+    "babashka" : "A fast-starting Clojure scripting runtime (`bb`); the command runs on it.",
+    "gist" : "A node's one-line takeaway, at most 15 words.",
+    "html-channel" : "A separate tool that serves the viewer and stores what the reader records on it.",
+    "map" : "The JSON document, map.json, holding one atlas: its tree, content, glossary and answered requests.",
+    "node" : "One concept in the map's tree, named by a dotted id such as r.2.1.",
+    "patch" : "A JSON list of operations that `concept-atlas apply` merges into the map, all or nothing.",
+    "representation" : "One view of a node's idea, of a kind such as explanation, diagram or check.",
+    "request" : "Something the reader sends the agent: expand, rerepresent, question, flag, or end (Finish).",
+    "resolve" : "The patch operation that marks a request answered and names what answered it.",
+    "squint" : "A ClojureScript-to-JavaScript compiler; it builds the viewer's modules.",
+    "version" : "The map's counter, raised by exactly one by every applied patch.",
+    "viewer" : "The fixed browser page, atlas.html plus viewer/, that shows any map.",
+    "wait" : "The `concept-atlas wait` command; its exit wakes the agent with the open requests."
+  },
+  "goal" : "Know which part does what and how a reader's request travels, well enough to change any part",
+  "nodes" : {
+    "r" : {
+      "changed" : 7,
+      "childOrder" : "sequence",
+      "children" : [ "r.1", "r.2", "r.3", "r.4", "r.5" ],
+      "edgeType" : "root",
+      "gist" : "Agents patch a JSON map; a fixed viewer shows it and sends reader requests back.",
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>Think of a museum guide and a visitor sharing one wall map. Only the guide may draw on the map, and only through a clerk (<code>apply</code>) who rejects messy or dangerous edits. The visitor walks the map and drops request slips in a box (html-channel). A bell (<code>wait</code>) rings when a slip lands; the guide reads it, draws the answer onto the map, and stamps the slip as answered. The visitor never has to leave the room to see the new drawing.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>What is the only way map.json changes?</summary><p>Through <code>concept-atlas apply</code> with a patch. The agent never edits map.json or the viewer files directly.</p></details><details><summary>Why does the viewer poll data instead of being regenerated?</summary><p>Rewriting the page would reload the reader's tab and lose their place; changing only the data lets the page update in place.</p></details><details><summary>What wakes the agent when the reader asks something?</summary><p>The exit of <code>concept-atlas wait</code>, which the agent runs as a background command.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">flowchart LR\n  A[Agent] -- patch.json --> C[concept-atlas apply]\n  C -- checks + atomic write --> M[(map.json)]\n  M -- polled every 1s --> V[Viewer in browser]\n  V -- request recorded --> H[html-channel]\n  H -- decisions.jsonl --> W[concept-atlas wait]\n  W -- exit wakes --> A</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<p>This very map, traced end to end. Every command below actually ran.</p><ol><li><strong>Create.</strong> <code>concept-atlas new repo --concept \"How the concept-atlas repo works\" --audience … --goal …</code> made <code>ai/html-channel/atlas-repo/</code>, copied the viewer in, wrote <code>map.json</code> at version 0, status <code>filling</code>, and printed the URL you opened.</li><li><strong>Skeleton.</strong> One patch of 103 <code>addNode</code> operations plus a <code>setGlossary</code>. The first try was refused before writing, because five gists ran past 15 words. After shortening them, <code>apply</code> accepted it: version 1. Your tab showed the outline without reloading.</li><li><strong>Wait.</strong> <code>concept-atlas wait repo</code> started in the background, while the map was still filling.</li><li><strong>Fill.</strong> Five <code>fill</code> patches, one per branch, took the map to version 6, the last ending with <code>setStatus ready</code>. <code>concept-atlas check repo</code> reported no problems.</li><li><strong>Your request.</strong> You pressed the key for <em>example</em> on this node. The viewer recorded <code>req-mwhy5fzs-89prze</code> <code>{type: rerepresent, node: r, kind: example}</code>, then named it as the deeper target. <code>wait</code> saw it, exited with its context, and woke the agent.</li><li><strong>Answer.</strong> This text arrived as <code>setRep r example</code> followed by <code>resolve req-mwhy5fzs-89prze by [\"r#example\"]</code>: version 7. About a second later your tab adopted it, and your request row turned <em>answered</em>.</li></ol>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The repo has three running pieces and one shared document. The <strong>map</strong> (<code>map.json</code>) is the document: a tree of nodes, each with a gist, a summary and several representations. The <strong>command</strong> (<code>concept-atlas</code>, Clojure on babashka) is the only thing that writes it: an agent describes a change as a <em>patch</em>, and <code>apply</code> checks it against content rules and merges it all or nothing.</p><p>The <strong>viewer</strong> is one static page, the same for every map. It polls <code>map.json</code> every second and re-renders in place, so the reader never loses their place. The page is served by <strong>html-channel</strong>, a separate tool that also stores whatever the reader records on it. That gives a <strong>request loop</strong>: the reader asks for more, html-channel stores the request, <code>concept-atlas wait</code> notices it and exits, the agent wakes and answers with a patch that ends in <code>resolve</code>.</p><p>Around all this sit a build step (the viewer is ClojureScript compiled by squint), tests that script the whole loop with no model, and a design record in <code>ai/</code>.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "concept-atlas turns an explanation into a map the reader walks instead of a wall of text. An agent builds the map only by applying patches through a babashka command; a fixed viewer, served by html-channel, shows the map and live-updates as it grows. The reader's requests travel back through html-channel to a waiting agent, which answers with more patches.",
+      "title" : "How concept-atlas works"
+    },
+    "r.1" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.1", "r.1.2", "r.1.3", "r.1.4" ],
+      "edgeType" : "part-of",
+      "gist" : "One map.json per atlas holds the tree, its content, glossary and answered requests.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why are keys strings rather than keywords in the Clojure code?</summary><p>Node ids and glossary terms are themselves keys, and they are arbitrary strings; keeping one key type avoids conversions.</p></details><details><summary>Which namespace is allowed to write map.json?</summary><p><code>concept-atlas.map-file</code>, via <code>write-atlas!</code> and <code>update!</code>.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>{\"concept\": \"How Git stores history\",\n \"audience\": \"…\", \"goal\": \"…\",\n \"status\": \"ready\", \"version\": 7, \"root\": \"r\",\n \"glossary\": {\"commit\": \"…\"},\n \"nodes\": {\n   \"r\":   {\"title\": \"…\", \"gist\": \"…\", \"edgeType\": \"root\",\n           \"childOrder\": \"sequence\", \"children\": [\"r.1\", \"r.2\"],\n           \"summary\": \"…\", \"representations\": {\"explanation\": {…}},\n           \"changed\": 3},\n   \"r.1\": {…}},\n \"resolved\": {\"req-m3k9-x1y2z3\": {\"request\": {…}, \"by\": [\"r.2#analogy\"], \"at\": \"…\"}}}</code></pre><p>See <code>examples/git-history/map.json</code> for a full one.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>In code the parsed map is called an <em>atlas</em>, to keep it apart from Clojure maps, and it keeps string keys throughout because node ids and glossary terms are keys. Its <code>nodes</code> object maps each dotted id to a node; the tree is encoded by the ids themselves plus each node's ordered <code>children</code> list, and <code>root</code> names the top.</p><p>Beside the nodes sit the fields that describe the map as a whole: what it explains (<code>concept</code>, <code>audience</code>, <code>goal</code>), whether it is still being filled (<code>status</code>), a counter (<code>version</code>), the shared <code>glossary</code>, and <code>resolved</code>, which records every answered request.</p><p>All of this is one file, written only by <code>map_file.clj</code>: to a temp file first, then moved into place, while holding <code>map.lock</code>. The JSON schema is in <code>resources/concept_atlas/map.schema.json</code>.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Each atlas is one JSON document, map.json, holding a tree of nodes keyed by dotted ids, their content, and map-wide fields like the glossary, status, version and the set of resolved requests. It lives in its own directory under html-channel's root, next to a copy of the viewer. It is written atomically under a lock, so the polling viewer always reads a whole document.",
+      "title" : "The map"
+    },
+    "r.1.1" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.1.1", "r.1.1.2", "r.1.1.3", "r.1.1.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Dotted ids encode the tree: r.2.1's parent is r.2, no pointers needed.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>How does the code find a node's parent?</summary><p>By dropping the last dotted segment of its id.</p></details><details><summary>Where does sibling order live?</summary><p>In the parent's <code>children</code> list, not in the ids.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<table><tr><th>id</th><th>parent</th><th>edgeType</th></tr><tr><td><code>r</code></td><td>—</td><td>root</td></tr><tr><td><code>r.4</code></td><td><code>r</code></td><td>part-of</td></tr><tr><td><code>r.4.3</code></td><td><code>r.4</code></td><td>how-step</td></tr><tr><td><code>r.4.3.2</code></td><td><code>r.4.3</code></td><td>part-of</td></tr></table><p>In this very map, the steps of the request loop are <code>how-step</code> children of <code>r.4</code>.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Ids match <code>[a-z0-9]+(\\.[a-z0-9]+)*</code>. The parent of an id is the id with its last segment cut off (<code>rules/parent-id</code> in Clojure, <code>tree/parent-id</code> in the viewer), so both sides derive the tree shape the same way. Order among siblings comes from the parent's <code>children</code> vector, which <code>addNode</code> appends to, or inserts into with <code>after</code>.</p><p><code>edgeType</code> names the ladder a sibling set climbs: <code>part-of</code>, <code>kind-of</code> or <code>how-step</code> (the root uses <code>root</code>). <code>childOrder</code> says why siblings come in that order: <code>sequence</code>, <code>causal</code> or <code>importance</code>. These come straight from the motivation's idea that level is several ladders, and mixing them confuses the reader.</p><p>Relations that cut across branches are <code>links</code>: typed edges such as <code>prerequisite</code> or <code>contrasts-with</code>, which the viewer shows as jumps.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "A node's id is its path from the root, so the tree needs no parent pointers: r.2.1's parent is r.2. Each node carries a title, a gist, how it relates to its parent (edgeType), why its children are ordered as they are (childOrder), and its ordered children. Cross-branch relations are separate typed links.",
+      "title" : "Nodes and the tree"
+    },
+    "r.1.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A node's id is its path; the parent is the id minus its last segment.",
+      "title" : "Dotted ids"
+    },
+    "r.1.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Title, gist, edgeType, childOrder and an ordered children list place each node.",
+      "title" : "Node fields"
+    },
+    "r.1.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "edgeType says how children relate; childOrder says why siblings come in that order.",
+      "title" : "Ladders and order"
+    },
+    "r.1.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Typed cross-references, like prerequisite or contrasts-with, join nodes in different branches.",
+      "title" : "Links across branches"
+    },
+    "r.1.2" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.2.1", "r.1.2.2", "r.1.2.3", "r.1.2.4" ],
+      "edgeType" : "part-of",
+      "gist" : "A summary, representations by kind, and Q&A entries the agent adds on request.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>May two representations of a node disagree on a fact?</summary><p>No. Each is a different view of the same claims.</p></details><details><summary>Where does a short answer to a reader's question go?</summary><p>Into the node's <code>qa</code> list, via <code>addQA</code>.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>\"representations\": {\n  \"explanation\": {\"format\": \"html\", \"status\": \"ready\",\n                  \"body\": \"&lt;p&gt;…&lt;/p&gt;\"},\n  \"diagram\": {\"format\": \"markdown\", \"status\": \"ready\",\n              \"body\": \"```mermaid\\ngraph TD; A--&gt;B\\n```\"}},\n\"qa\": [{\"q\": \"Why dotted ids?\", \"a\": \"…\", \"format\": \"markdown\"}]</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>A node starts as a gist only. <code>fill</code> gives it a <code>summary</code> (about three sentences) and one or more <code>representations</code>. Each representation is <code>{format, body, status}</code>: <code>format</code> is <code>html</code> or <code>markdown</code>, <code>status</code> is <code>ready</code> or <code>stub</code>, and the body may contain Mermaid (<code>&lt;pre data-viz=\"mermaid\"&gt;</code>) or KaTeX blocks that the viewer draws.</p><p>The seven kinds are deliberately few: <code>explanation</code>, <code>analogy</code>, <code>diagram</code>, <code>example</code>, <code>check</code>, <code>formal</code>, <code>contrast</code>. The viewer's number keys 1–7 map to them. A <code>check</code> is a few <code>&lt;details&gt;</code> questions with answers inside.</p><p>Besides representations, a node can hold <code>qa</code> (answers added with <code>addQA</code>), <code>links</code>, and <code>revised</code>, a note and timestamp left by <code>revise</code> so the reader sees what changed and why.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "A filled node has a summary and a map of representations keyed by kind, each with a format, a body and a status. Representations of one node must make the same claims in different forms. Answers to the reader's questions accumulate as Q&A entries, and a revise leaves a visible note.",
+      "title" : "Content on a node"
+    },
+    "r.1.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Explanation, analogy, diagram, example, check, formal, contrast: same claims, different views.",
+      "title" : "Seven kinds"
+    },
+    "r.1.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each body is HTML or Markdown; Mermaid and KaTeX blocks are marked with data-viz.",
+      "title" : "Bodies and formats"
+    },
+    "r.1.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A representation is ready, or a stub the viewer shows as not yet written.",
+      "title" : "Ready and stub"
+    },
+    "r.1.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Answered questions accumulate on the node; a revision leaves a note saying what changed.",
+      "title" : "Q&A and revisions"
+    },
+    "r.1.3" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.3.1", "r.1.3.2", "r.1.3.3", "r.1.3.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Concept, audience, goal, status, version, glossary and resolved sit beside the nodes.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why are requests held while the map is filling?</summary><p>So a reader's early click doesn't interrupt the fill; they are reported once the map turns ready.</p></details><details><summary>How does a new conversation know which requests are open?</summary><p>Every request the reader sent whose id is not in the map's <code>resolved</code> is open.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<p>A run in numbers: <code>new</code> → version 0, filling. Skeleton patch → version 1. Four fill patches → versions 2–5. <code>setStatus ready</code> → 6. The reader's queued question is now reported; its answer patch with <code>resolve</code> → 7, and <code>resolved</code> gains that request's id.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p><code>concept</code>, <code>audience</code> and <code>goal</code> are set by <code>new</code>. The agent infers them rather than asking; the viewer shows them so a wrong guess can be corrected with a request.</p><p><code>status</code> is <code>filling</code> or <code>ready</code>. While filling, <code>wait</code> holds back every request except Finish, so the agent isn't interrupted mid-fill. <code>setStatus ready</code> releases the queue.</p><p><code>version</code> starts at 0 and rises by exactly one per applied patch; each node the patch touched gets <code>changed</code> set to the new version. The viewer compares <code>version</code> to decide whether to adopt a fetched map, and compares <code>changed</code> with what you've seen to show “new” badges.</p><p><code>resolved</code> maps request ids to who answered them. Because answered-ness lives in the map, not in a wait process or a conversation, any later session can tell what is still open.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Next to the nodes, the map records what it explains and for whom, whether it is still filling, a version counter, a shared glossary, and the requests already answered. Version drives the viewer's reloads; status gates the request queue; resolved is the only record of progress.",
+      "title" : "Map-level fields"
+    },
+    "r.1.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Set once at creation and shown in the viewer, so the reader can correct them.",
+      "title" : "Concept, audience, goal"
+    },
+    "r.1.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "While the map is filling, reader requests queue; ready lets them through.",
+      "title" : "Status: filling or ready"
+    },
+    "r.1.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each patch raises version by one and stamps the nodes it touched.",
+      "title" : "Version and changed"
+    },
+    "r.1.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Answered request ids live in the map, so any conversation knows what is open.",
+      "title" : "Resolved: the only cursor"
+    },
+    "r.1.4" : {
+      "changed" : 2,
+      "childOrder" : "sequence",
+      "children" : [ "r.1.4.1", "r.1.4.2", "r.1.4.3", "r.1.4.4" ],
+      "edgeType" : "part-of",
+      "gist" : "A map is a directory: map.json, a viewer copy, and html-channel's decision log.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Two fill agents run apply at the same moment. What happens?</summary><p>One gets the lock; the other retries until it's released, then applies on top. Version rises once per patch.</p></details><details><summary>Can the viewer ever read half a map.json?</summary><p>No: the file is replaced by an atomic move of a complete temp file.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>ai/html-channel/atlas-repo/\n  map.json          the map; only apply writes it\n  map.lock          present only while a write is in progress\n  atlas.html        viewer page (same bytes for every map)\n  viewer/           compiled modules, css, squint-core.js\n  decisions.jsonl   what the reader recorded (html-channel)</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The root is <code>--root</code>, else <code>$HTML_CHANNEL_ROOT</code>, else <code>ai/html-channel</code> in the project. A map named <code>repo</code> lives in <code>ai/html-channel/atlas-repo/</code>, which html-channel treats as a session with one page, <code>atlas</code>.</p><p><code>map_file/update!</code> creates <code>map.lock</code> with an exclusive create, retrying every 20 ms; a lock older than 30 s is assumed to belong to a dead writer and taken over. Inside the lock it reads, applies, and writes to a <code>.map-*.json</code> temp file that is then moved over <code>map.json</code> atomically. That is what lets several fill agents apply in parallel, and lets the viewer fetch at any moment.</p><p>Keys are sorted on write, so <code>git diff</code> on a map shows only real changes.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "A map lives in a directory named atlas-<slug> under html-channel's root, with map.json, an identical copy of the viewer, and html-channel's decisions.jsonl. Writes are atomic and serialized by a lock file, so concurrent applies and the polling viewer never clash. Everything there is plain text that can be committed.",
+      "title" : "On disk"
+    },
+    "r.1.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Under html-channel's root as atlas-<slug>; by default ai/html-channel in the project.",
+      "title" : "Where maps live"
+    },
+    "r.1.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each write lands in a temp file, then moves into place: readers never see half.",
+      "title" : "Atomic writes"
+    },
+    "r.1.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "map.lock serializes writers across processes; a lock older than 30 s is taken over.",
+      "title" : "The lock"
+    },
+    "r.1.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Keys are sorted on write, so diffs stay small and maps can live in git.",
+      "title" : "Committable"
+    },
+    "r.2" : {
+      "changed" : 3,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.1", "r.2.2", "r.2.3", "r.2.4" ],
+      "edgeType" : "part-of",
+      "gist" : "A babashka CLI creates maps and is their only writer, through checked, all-or-nothing patches.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Which namespaces are pure?</summary><p><code>patch</code>, <code>rules</code> and <code>requests</code>.</p></details><details><summary>If html-channel changes its store format, which file changes?</summary><p><code>src/concept_atlas/channel.clj</code>, and nothing else.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">flowchart TD\n  cli[cli.clj] --> mf[map_file.clj]\n  cli --> patch[patch.clj]\n  patch --> rules[rules.clj]\n  cli --> wait[wait.clj]\n  wait --> req[requests.clj]\n  cli --> req\n  req --> rules\n  cli --> ch[channel.clj]\n  wait --> ch\n  cli --> viewer[viewer.clj]\n  ch --> hc[(html-channel library)]</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The command's code splits by concern. <code>cli.clj</code> parses arguments and dispatches; <code>map_file.clj</code> owns the file; <code>patch.clj</code> applies operations; <code>rules.clj</code> holds every content rule in one place; <code>requests.clj</code> and <code>wait.clj</code> serve the request loop; <code>channel.clj</code> is the only door to html-channel; <code>viewer.clj</code> copies the built viewer into a map's directory.</p><p><code>patch</code>, <code>rules</code> and <code>requests</code> are pure: data in, data out, no files. The side effects sit at the edges, in <code>cli</code>, <code>map_file</code>, <code>wait</code> and <code>channel</code>. That makes the important logic easy to test and keeps the one risky dependency (html-channel's internal store) behind one namespace.</p><p>Every subcommand prints JSON, so an agent can parse it, and exits 1 on a refusal.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "concept-atlas is a babashka CLI, installed with bbin, whose entry point is cli.clj. It creates maps, prints digests for resuming, and is the only writer of map.json: every change is a patch of operations, checked by content rules and merged all or nothing. The agent's instructions, ATLAS.md, ship inside it and print with guide.",
+      "title" : "The command"
+    },
+    "r.2.1" : {
+      "changed" : 3,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.1.1", "r.2.1.2", "r.2.1.3", "r.2.1.4" ],
+      "edgeType" : "part-of",
+      "gist" : "cli.clj dispatches nine subcommands; each resolves the root and prints JSON.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Which command does an agent in a new conversation run first?</summary><p><code>concept-atlas list</code> to find maps, then <code>concept-atlas open &lt;slug&gt;</code> for the URL, tree, glossary and open requests.</p></details><details><summary>Where does the text printed by guide come from?</summary><p><code>resources/concept_atlas/ATLAS.md</code>, a build-time copy of the root <code>ATLAS.md</code>.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>$ concept-atlas new repo --concept \"…\" --audience \"…\" --goal \"…\"\n{\"slug\": \"repo\",\n \"url\": \"http://127.0.0.1:8787/concept-atlas-86bd1b/atlas-repo/atlas.html\",\n \"version\": 0, \"mapStatus\": \"filling\",\n \"dir\": \"…/ai/html-channel/atlas-repo\"}</code></pre><p>That is exactly how this map was created.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p><code>-main</code> is a <code>case</code> on the first argument, with options parsed by <code>babashka.cli</code>. A shared <code>header</code> function gives every per-map command the same first fields, including the viewer URL, which <code>channel/page-url</code> builds by registering the root with html-channel's registry (so whichever html-channel process is serving will serve this map too).</p><p><code>new</code> checks that html-channel ≥ 0.4.0 is on PATH, refuses an existing slug, copies the viewer in and writes an empty map. <code>open</code> and <code>list</code> are for resuming: <code>open</code> prints a digest (the tree as indented <code>id title: gist</code> lines, filled ones starred) plus open requests; <code>--upgrade</code> replaces the viewer copy. <code>guide</code> prints <code>ATLAS.md</code> from the classpath, and <code>skill/concept-atlas/SKILL.md</code> simply tells an agent to run it.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "cli.clj maps nine subcommands (new, apply, wait, pending, open, list, check, guide, version) to small functions. Each resolves the html-channel root and port the same way, and most print a common header of slug, url, version and map status. Errors become a message and exit code 1.",
+      "title" : "Subcommands"
+    },
+    "r.2.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Creates the map's directory, copies the viewer in, writes an empty map, prints the URL.",
+      "title" : "new"
+    },
+    "r.2.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Print one map's digest, or every map, so a new conversation can resume.",
+      "title" : "open and list"
+    },
+    "r.2.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "--root, else HTML_CHANNEL_ROOT, else ai/html-channel; the port defaults to 8787.",
+      "title" : "Root and port"
+    },
+    "r.2.1.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "guide prints ATLAS.md, the agent's instructions; the skill only points there.",
+      "title" : "guide and the skill"
+    },
+    "r.2.2" : {
+      "changed" : 3,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.2.1", "r.2.2.2", "r.2.2.3", "r.2.2.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Nine operations, from addNode to resolve, are the only way a map changes.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Which operation refuses to run without a note?</summary><p><code>revise</code>.</p></details><details><summary>Can resolve name a request the reader never sent?</summary><p>No; it looks the id up in html-channel's recorded entries and fails if absent.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>[{\"op\": \"addNode\", \"id\": \"r.3.4\", \"after\": \"r.3.2\",\n  \"node\": {\"title\": \"…\", \"gist\": \"…\", \"edgeType\": \"part-of\"}},\n {\"op\": \"fill\", \"id\": \"r.3.4\", \"summary\": \"…\",\n  \"representations\": {\"explanation\": {\"format\": \"html\", \"body\": \"&lt;p&gt;…&lt;/p&gt;\"}}},\n {\"op\": \"resolve\", \"request\": \"req-m3k9-x1y2z3\", \"by\": [\"r.3.4\"]}]</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p><code>apply-op</code> is a <code>defmulti</code> dispatching on <code>\"op\"</code>. Each method validates its own fields and either throws a <em>problem</em> (an <code>ex-info</code> tagged <code>::problem</code>) or returns <code>[atlas' touched-ids]</code>. Unknown ops fall to <code>:default</code>, which lists the valid ones.</p><p>The operations group naturally. <strong>Structure:</strong> <code>addNode</code> (the id must extend an existing parent; only one root), <code>addLink</code>. <strong>Content:</strong> <code>fill</code> (summary plus representations, merged), <code>setRep</code> (one kind), <code>addQA</code>. <strong>Correction:</strong> <code>revise</code>, which must carry a <code>note</code>. <strong>Map-wide:</strong> <code>setStatus</code>, <code>setGlossary</code> (merged), and <code>resolve</code>, which checks the reader really recorded that request and that every <code>by</code> target exists.</p><p>The narrow set means the viewer only ever has to understand one data shape.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "A patch is a JSON list of operation objects, each with an op field. Nine operations exist: addNode, addLink, fill, setRep, addQA, revise, setStatus, setGlossary and resolve. They are a multimethod in patch.clj, each returning the new atlas plus the ids it touched.",
+      "title" : "Patch operations"
+    },
+    "r.2.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "addNode and addLink create nodes and cross-links; a new id must extend an existing parent.",
+      "title" : "Building the tree"
+    },
+    "r.2.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "fill sets summary and representations; setRep replaces one; addQA appends an answer.",
+      "title" : "Writing content"
+    },
+    "r.2.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "revise edits title, gist or summary, and requires a note explaining the change.",
+      "title" : "Changing what's there"
+    },
+    "r.2.2.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "setStatus, setGlossary and resolve change the map's own fields, not a node.",
+      "title" : "Map-wide operations"
+    },
+    "r.2.3" : {
+      "changed" : 3,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.3.1", "r.2.3.2", "r.2.3.3" ],
+      "edgeType" : "part-of",
+      "gist" : "apply runs every operation on a copy; one problem and nothing is written.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>A patch has ten ops and the fourth is invalid. How much is written?</summary><p>Nothing. The patch is all or nothing.</p></details><details><summary>Why keep folding after the first problem?</summary><p>So the agent sees every problem in one round and can fix them together.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>$ concept-atlas apply repo bad.json\n{\"slug\": \"repo\", \"applied\": false,\n \"problems\": [\n   {\"op\": 0, \"text\": \"r.9.1: gist has 18 words; the limit is 15\"},\n   {\"op\": 2, \"text\": \"id names a node that doesn't exist: r.7\"}],\n \"warnings\": []}</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p><code>patch/apply-ops</code> reduces over <code>(map-indexed vector ops)</code>. A failing operation adds <code>{\"op\" i \"text\" …}</code> to the problems and the fold continues, so one run reports every broken operation, not just the first. It also records, for each node, the index of the first operation that touched it.</p><p>After the fold, <code>rules/node-findings</code> runs on each touched node. <code>:refuse</code> findings join the problems; <code>:warn</code> findings are returned but don't block. If problems exist, <code>:atlas</code> is nil. Otherwise every touched node gets <code>changed = version + 1</code>.</p><p>The CLI calls this inside <code>map_file/update!</code>: lock, read, apply, write with version incremented, unlock. A refused patch exits 1 with <code>applied: false</code> and the problems list.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "apply-ops folds every operation over the atlas, collecting problems instead of stopping, then runs content rules on each touched node. Any problem means the result is discarded and map.json is untouched; otherwise touched nodes are stamped with the next version and the file is written once under the lock.",
+      "title" : "All-or-nothing apply"
+    },
+    "r.2.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each refusal names the operation's index, so the agent fixes exactly that operation.",
+      "title" : "Problems by position"
+    },
+    "r.2.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Rules run on nodes the patch touched, reported against the first operation touching them.",
+      "title" : "Only touched nodes checked"
+    },
+    "r.2.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "update! reads, applies and writes while holding the lock, raising version by exactly one.",
+      "title" : "Under the lock"
+    },
+    "r.2.4" : {
+      "changed" : 3,
+      "childOrder" : "sequence",
+      "children" : [ "r.2.4.1", "r.2.4.2", "r.2.4.3", "r.2.4.4" ],
+      "edgeType" : "part-of",
+      "gist" : "rules.clj refuses broken or unsafe content, and warns about content that is merely unadvised.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why refuse data-decision attributes in a body?</summary><p>html-channel's runtime would treat them as live controls, letting content record decisions on the reader's behalf.</p></details><details><summary>What does check add over apply?</summary><p>It covers every node, not just touched ones, and checks tree consistency: each node listed by its parent, each listed child existing, the root present.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<table><tr><th>Input</th><th>Finding</th></tr><tr><td>gist with 16 words</td><td>refuse</td></tr><tr><td>7th child</td><td>refuse</td></tr><tr><td>6th child</td><td>warn</td></tr><tr><td><code>&lt;img src=\"https://x/y.png\"&gt;</code></td><td>refuse (external resource)</td></tr><tr><td>analogy of 30 words</td><td>warn</td></tr><tr><td>diagram starting <code>graf TD</code></td><td>warn</td></tr></table>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The constants say a lot: seven <code>kinds</code>, two <code>formats</code>, four <code>edge-types</code>, three <code>child-orders</code>, six <code>link-types</code>, <code>max-gist-words</code> 15, <code>max-children</code> 6.</p><p><strong>Refused:</strong> missing title or gist, a gist over 15 words, invalid edgeType or childOrder, more than six children, unknown kind or format, an empty body, and unsafe content: scripts, iframes, <code>on…=</code> handlers, <code>data-decision</code>-style attributes html-channel's runtime would act on, <code>javascript:</code> URLs, or any resource loaded from another host.</p><p><strong>Warned:</strong> exactly six children, summaries outside 15–90 words, explanations outside 80–220, analogies outside 40–120, and a diagram without a recognisable Mermaid block.</p><p>No rule judges whether a decomposition is good or the content true. ATLAS.md gives the agent a checklist for the first.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "rules.clj is the single home of every content rule. A finding is either :refuse, which keeps a patch out, or :warn, which is reported and allowed. apply runs the rules on touched nodes; check runs them on the whole map plus tree consistency.",
+      "title" : "Content rules"
+    },
+    "r.2.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Gists over 15 words, a seventh child, unknown kinds, scripts or external resources.",
+      "title" : "Refused"
+    },
+    "r.2.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A sixth child, bodies outside advised lengths, diagrams without a Mermaid keyword.",
+      "title" : "Warned"
+    },
+    "r.2.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "check runs every rule on every node, plus tree consistency, for hand-edited maps.",
+      "title" : "check for whole maps"
+    },
+    "r.2.4.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Whether the decomposition is good or the content true: that is the agent's job.",
+      "title" : "What isn't checked"
+    },
+    "r.3" : {
+      "changed" : 4,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.1", "r.3.2", "r.3.3", "r.3.4" ],
+      "edgeType" : "part-of",
+      "gist" : "One fixed page renders any map, updates live without reloading, and keeps your place.",
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>It is like a picture frame on a wall with a slide projector behind it. The frame (atlas.html) is hung once and never moved. Each second the projector checks whether a newer slide (map.json) exists and, if so, swaps it in. The person looking keeps standing where they stood, looking at the same corner, and just sees the corner's content sharpen.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>Why is the page identical for every map?</summary><p>So that it never needs rewriting; a rewrite would reload the tab. All per-map content comes from map.json.</p></details><details><summary>Which viewer namespace is allowed to send things to the agent?</summary><p><code>atlas.requests</code>.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">flowchart TD\n  main[main: keys, clicks, poll] --> state[state: atom, hash, localStorage]\n  main --> view[view: draw regions]\n  main --> requests[requests: record via htmlChannel]\n  view --> body[body: DOMPurify, marked, Mermaid, KaTeX]\n  view --> tree[tree: parent, siblings, reading order]\n  main --> tree\n  requests --> state</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The design rule is <em>the page never changes; the map does</em>. Because the HTML is the same bytes for every map, html-channel never sees a page revision, and never reloads the reader's tab. All change arrives as data.</p><p>The screen centres on one focused node: breadcrumbs of its ancestors above, its previous and next siblings at the sides, its children as gist cards below, and the requests panel at the bottom. You pick a representation kind (sticky across nodes) and a detail level: gist, summary or full.</p><p>The code is six ClojureScript namespaces compiled by squint into plain ES modules. <code>main</code> wires keys, clicks and polling; <code>state</code> holds the one atom plus URL-hash and localStorage helpers; <code>tree</code> is pure navigation; <code>view</code> draws regions; <code>body</code> sanitizes and renders content; <code>requests</code> is the only code that sends anything to the agent.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "The viewer is a static page, atlas.html plus compiled ClojureScript modules, identical for every map. It polls map.json, renders the focused node with its parent path, siblings and children, and keeps your position in the URL hash and local storage. Agent-written bodies are sanitized before display, and diagrams and math are drawn on demand.",
+      "title" : "The viewer"
+    },
+    "r.3.1" : {
+      "changed" : 4,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.1.1", "r.3.1.2", "r.3.1.3" ],
+      "edgeType" : "part-of",
+      "gist" : "atlas.html loads html-channel's kit, DOMPurify, marked, and the compiled viewer modules.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>What happens to a body if DOMPurify failed to load?</summary><p>It is shown as plain text; nothing unsanitized reaches the DOM as markup.</p></details><details><summary>Where does window.htmlChannel come from?</summary><p>html-channel's kit, <code>/_kit/decide.mjs</code>, served by the html-channel server.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>&lt;link rel=\"stylesheet\" href=\"/_kit/decide.css\"&gt;\n&lt;script src=\"/_kit/boot.js\"&gt;&lt;/script&gt;\n&lt;script type=\"module\" src=\"/_kit/decide.mjs\"&gt;&lt;/script&gt;\n&lt;link rel=\"stylesheet\" href=\"viewer/atlas.css\"&gt;\n&lt;script src=\"…/dompurify@3.2.4/dist/purify.min.js\"&gt;&lt;/script&gt;\n&lt;script src=\"…/marked@15.0.7/marked.min.js\"&gt;&lt;/script&gt;\n&lt;script type=\"module\" src=\"viewer/atlas/main.mjs\"&gt;&lt;/script&gt;</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Everything under <code>/_kit/</code> comes from html-channel's server: <code>decide.css</code>, <code>boot.js</code>, and <code>decide.mjs</code>, which provides <code>window.htmlChannel.record</code> and the colour tokens (<code>--hc-fg</code>, <code>--hc-accent</code> …) bodies may use. DOMPurify 3.2.4 and marked 15.0.7 come from jsdelivr, pinned. If they fail to load, bodies are shown as plain text rather than as unsanitized HTML.</p><p><code>viewer/atlas/main.mjs</code> is the entry module; it imports the rest relatively and a local <code>squint-core.js</code>. <code>view/mount!</code> builds the fixed skeleton once: header, breadcrumbs, a three-column stage, children, the requests composer, the key hint and the overview. Each later <code>render!</code> only refills those regions.</p><p>The <code>#decide-offline</code> banner is html-channel's: it disappears on its own once the server answers.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "atlas.html is a short shell: it loads html-channel's kit (styles, boot script, decision runtime), DOMPurify and marked from a CDN, the viewer's stylesheet, and main.mjs. It contains an offline banner and an empty #atlas container that the viewer builds into once at start.",
+      "title" : "The page shell"
+    },
+    "r.3.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The page holds no map data; open --upgrade swaps in a newer viewer.",
+      "title" : "Same files for every map"
+    },
+    "r.3.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "main, state, tree, view, body and requests, written in ClojureScript under viewer/src.",
+      "title" : "Six namespaces"
+    },
+    "r.3.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A banner warns when html-channel isn't serving, since requests would then go nowhere.",
+      "title" : "Offline notice"
+    },
+    "r.3.2" : {
+      "changed" : 4,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.2.1", "r.3.2.2", "r.3.2.3" ],
+      "edgeType" : "part-of",
+      "gist" : "Every second the viewer fetches map.json and adopts it when its version is newer.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>The agent deletes nothing but adds children to the node you're reading. Where are you after the next poll?</summary><p>Still on the same node, with the same format and detail; the new children appear below, badged new.</p></details><details><summary>Why compare version rather than diff the content?</summary><p>Version rises by exactly one per write, so one integer comparison says whether anything changed.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">sequenceDiagram\n  participant V as Viewer\n  participant F as map.json\n  participant A as apply\n  loop every 1s\n    V->>F: fetch (no-store)\n    F-->>V: version 5\n    Note over V: 5 = shown, ignore\n  end\n  A->>F: atomic write, version 6\n  V->>F: fetch\n  F-->>V: version 6\n  Note over V: adopt!, keep focus, re-render</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Polling is deliberately simple: <code>fetch(\"map.json\", {cache: \"no-store\"})</code> on a 1 s interval, compared by <code>version</code>. Since <code>apply</code> raises version by exactly one per patch and writes atomically, a higher number always means a complete, newer map.</p><p><code>adopt!</code> swaps the atlas into the state atom, keeps <code>:focus</code> if that node still exists (else the hash's node, else the root), and calls <code>render!</code>. Since rendering only refills regions, the composer textarea, which lives outside them, keeps whatever you were typing.</p><p>For “new” badges, each node carries <code>changed</code>, the version that last touched it. <code>state</code> stores in localStorage the <code>changed</code> value each node had when you last focused it, plus a <code>seen-base</code>: the version at your first visit, so the initial content isn't all flagged new. A badge also shows on an ancestor when anything below it is unseen.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "main/poll! fetches map.json with no-store every second and adopts it only when its version is higher than the one on screen. Adopting keeps the focus, format, detail, scroll and unsent text, falling back to the root only if the focused node is gone. Nodes changed since you last looked get a 'new' badge.",
+      "title" : "Live updates"
+    },
+    "r.3.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Rewriting the page reloads the tab and loses your place; changing data doesn't.",
+      "title" : "Why not reload"
+    },
+    "r.3.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Focus stays put unless its node vanished; the view re-renders in place.",
+      "title" : "Adopting a newer map"
+    },
+    "r.3.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Nodes changed since you last focused them are marked, using each node's changed stamp.",
+      "title" : "New badges"
+    },
+    "r.3.3" : {
+      "changed" : 4,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.3.1", "r.3.3.2", "r.3.3.3", "r.3.3.4" ],
+      "edgeType" : "part-of",
+      "gist" : "Keys move through the tree; the URL hash and local storage keep your place.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>You press 6 (formal) on a node without a formal representation. What happens?</summary><p>A rerepresent request for formal is sent, once; the shown format stays as it was.</p></details><details><summary>Does a reload lose an unsent question?</summary><p>No: drafts and the composer text are in localStorage.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<p>A link to a precise view:</p><pre><code>…/atlas-repo/atlas.html#node=r.3.2&amp;format=diagram&amp;detail=full</code></pre><p>Open it in another tab and you land on the live-updates node showing its sequence diagram.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p><code>main/on-key</code> ignores keys while you type in a field. Arrows or <code>h j k l</code> move up, down and sideways; <code>down</code> returns to the child you last visited from here, remembered in localStorage. <code>n</code>/<code>p</code> follow <code>tree/reading-order</code>, the book-like depth-first path. Clicking a card or link is a <em>jump</em> and pushes onto <code>:trail</code>, which backspace pops. <code>o</code> opens the whole-tree overview.</p><p>Keys <code>1</code>–<code>7</code> pick a kind. If the node has it, it becomes the sticky format; if not, the viewer sends a <code>rerepresent</code> request once, rather than switching away. <code>f</code> cycles kinds; <code>+</code>/<code>−</code> step through gist, summary, full.</p><p><code>write-hash!</code> uses <code>history.replaceState</code>, so the hash always reflects the view without filling back-history. localStorage keys are prefixed with the page path, so two maps never share drafts.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Keyboard moves walk the tree: up to the parent, down to the last-visited child, sideways to siblings, and n/p through depth-first reading order, with backspace retracing jumps. The view (node, format, detail) is written to the URL hash; drafts, seen nodes and last-visited children go to localStorage, scoped per map.",
+      "title" : "Moving and remembering"
+    },
+    "r.3.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Arrows or hjkl move in the tree, n and p read on, backspace goes back.",
+      "title" : "Moves"
+    },
+    "r.3.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Keys 1–7 or f pick a kind; + and − change the detail level.",
+      "title" : "Format and detail"
+    },
+    "r.3.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Node, format and detail live in the hash; a reload or link restores the view.",
+      "title" : "The URL hash"
+    },
+    "r.3.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Drafts, seen nodes and last-visited children survive reloads and are never sent.",
+      "title" : "Local storage"
+    },
+    "r.3.4" : {
+      "changed" : 4,
+      "childOrder" : "sequence",
+      "children" : [ "r.3.4.1", "r.3.4.2", "r.3.4.3" ],
+      "edgeType" : "part-of",
+      "gist" : "Every body is sanitized by DOMPurify; then its Mermaid and KaTeX blocks are drawn.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why render Mermaid with its own ids instead of the kit adapter's render?</summary><p>The adapter reuses ids between calls, so a second render erased the first diagram (spike 4).</p></details><details><summary>A hand-edited map holds an &lt;img src=\"https://…\"&gt;. What does the reader see?</summary><p>An image element with its src removed: nothing is loaded from another host.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">flowchart LR\n  B[body text] --> F{format?}\n  F -- markdown --> MK[marked]\n  F -- html --> P\n  MK --> P[DOMPurify + hook]\n  P --> D[DOM]\n  D --> FB[fences to data-viz blocks]\n  FB --> MM[Mermaid, unique ids]\n  FB --> KX[KaTeX]\n  MM -. fails .-> R[notice + report]</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Sanitizing is the second line of defence: <code>apply</code> already refuses unsafe bodies, but a hand-edited <code>map.json</code> bypasses it. DOMPurify runs with data attributes off (except <code>data-viz</code>) and forms, styles and frames forbidden. An <code>afterSanitizeAttributes</code> hook strips any <code>src</code> not starting with <code>data:</code>, plus <code>srcset</code>, <code>poster</code> and non-local <code>href</code>s; ordinary links stay but open in a new tab with <code>noopener</code>.</p><p>Markdown fences <code>```mermaid</code> and <code>```math</code> are converted to the same <code>data-viz</code> blocks HTML uses. Mermaid is drawn by importing <code>/_kit/viz/mermaid.mjs</code>, getting the library, and calling <code>mermaid.render</code> with a fresh <code>atlas-diagram-N</code> id: spike 4 found the kit's own render reuses ids and erases earlier diagrams. KaTeX goes through the kit's adapter directly. Failures add a notice under the block and are reported to html-channel's error log.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "body/render! turns a body into DOM: Markdown goes through marked, everything goes through DOMPurify with a strict config and a hook that drops external resources. Mermaid and KaTeX blocks are then drawn using html-channel's kit adapters, each diagram with a unique id. A block that fails keeps its source visible and is reported.",
+      "title" : "Showing bodies"
+    },
+    "r.3.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "apply already refuses unsafe bodies; the viewer sanitizes anyway, for hand-edited maps.",
+      "title" : "Second line of defence"
+    },
+    "r.3.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A sanitizer hook strips src and href pointing elsewhere; links open in new tabs.",
+      "title" : "No external loads"
+    },
+    "r.3.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Drawn through html-channel's kit adapters; a failing block keeps its source and is reported.",
+      "title" : "Diagrams and math"
+    },
+    "r.4" : {
+      "changed" : 5,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.1", "r.4.2", "r.4.3", "r.4.4", "r.4.5" ],
+      "edgeType" : "part-of",
+      "gist" : "Reader requests travel through html-channel to wait, and return as patches that resolve them.",
+      "representations" : {
+        "analogy" : {
+          "body" : "<p>It works like a restaurant ticket rail. The diner (reader) writes an order slip and clips it to the rail (html-channel). A bell (wait) rings when an unanswered slip is there. The cook (agent) makes the dish, puts it on the pass (map.json), and spikes the slip (resolve). A spiked slip never rings the bell again, whoever is cooking that night.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "check" : {
+          "body" : "<details><summary>Where is the record of which requests are answered?</summary><p>In the map's <code>resolved</code> field, and nowhere else.</p></details><details><summary>The agent's session crashes after a request was recorded. Is it lost?</summary><p>No. A wait started by any later session reports it, since its id is not in resolved.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "diagram" : {
+          "body" : "<pre data-viz=\"mermaid\">sequenceDiagram\n  participant R as Reader (viewer)\n  participant H as html-channel\n  participant W as concept-atlas wait\n  participant A as Agent\n  participant M as map.json\n  R->>H: record req-… {type, node}\n  R->>H: record deeper = req-…\n  W->>H: read entries (every 500 ms)\n  W->>M: read resolved\n  W-->>A: exit, print requests + context\n  A->>M: apply patch … resolve req-…\n  R->>M: poll, adopt newer version\n  A->>W: start wait again</pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Nothing in the loop is a live connection. Each hop is a file read on a timer, which is why it survives crashes, restarts and new conversations. The viewer writes to html-channel's <code>decisions.jsonl</code> through <code>htmlChannel.record</code>. <code>wait</code> reads those entries every 500 ms through <code>channel/reader-entries</code>, and compares them with <code>resolved</code> in <code>map.json</code>. The agent writes <code>map.json</code> through <code>apply</code>. The viewer reads <code>map.json</code> every second.</p><p>The single source of truth for “done” is the map: a request is open while its id is missing from <code>resolved</code>. So a wait started in a brand-new conversation, or after a crash, reports exactly what is still unanswered, with no cursor or timestamp to lose.</p><p>The five steps below follow one request around the loop.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "The request loop is how a reader's wish reaches the agent and comes back as map content. The viewer records requests on its page through html-channel; concept-atlas wait polls those records against the map's resolved set and exits when something is open, waking the agent; the agent answers with a patch ending in resolve, which the viewer picks up on its next poll.",
+      "title" : "The request loop"
+    },
+    "r.4.1" : {
+      "changed" : 5,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.1.1", "r.4.1.2", "r.4.1.3" ],
+      "edgeType" : "how-step",
+      "gist" : "Expand and new formats go at once; questions and flags wait for Send round.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why are questions batched but expand sent at once?</summary><p>Questions come in clusters while reading; batching gives the agent one round to answer instead of many interruptions.</p></details><details><summary>Can the agent read your notes to self?</summary><p>No; they are saved on the page but never named as a target, so wait never reports them.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<table><tr><th>Reader does</th><th>Sent</th><th>When</th></tr><tr><td>Clicks Expand on r.3.2</td><td><code>{type: expand, node: r.3.2}</code></td><td>now</td></tr><tr><td>Presses 2 (analogy) where none exists</td><td><code>{type: rerepresent, node, kind: analogy}</code></td><td>now</td></tr><tr><td>Types a question</td><td>draft</td><td>on Send round</td></tr><tr><td>Leaves a note to self</td><td>saved, not targeted</td><td>never</td></tr><tr><td>Clicks Finish</td><td><code>{type: end}</code></td><td>now</td></tr></table>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The composer under each node offers four inputs: <em>question</em> and <em>flag</em> (queued for the round), <em>explain differently</em> (sent now as <code>rerepresent</code> with your text), and <em>note to self</em> (never sent). The expand button sends <code>expand</code> for the focused node, and pressing a number key for a missing kind sends <code>rerepresent</code> for that kind.</p><p>The split is about interrupting the agent. Expand and rerepresent are self-contained and cheap to act on, so they go at once. Questions and flags often come in clusters while reading, so they wait in localStorage as drafts and leave as one <code>round</code>, giving the agent a batch instead of a trickle.</p><p>Finish records an <code>end</code> request, which tells the agent the reader is done.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "The reader asks from the focused node. Expand and 'explain differently' (rerepresent) go immediately; questions and flags collect as drafts in the browser until Send round sends them together. Notes to self are saved but never sent, and Finish sends an end request.",
+      "title" : "The reader asks"
+    },
+    "r.4.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "expand, rerepresent, question and flag; Finish sends an end request.",
+      "title" : "Request types"
+    },
+    "r.4.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Questions and flags queue in the browser, then go together as one round.",
+      "title" : "Drafts and rounds"
+    },
+    "r.4.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Comments are saved on the page but never targeted, so the agent never sees them.",
+      "title" : "Notes to self"
+    },
+    "r.4.2" : {
+      "changed" : 5,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.2.1", "r.4.2.2", "r.4.2.3" ],
+      "edgeType" : "how-step",
+      "gist" : "Each request is saved under its own id, then named as a Deeper target.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why record the request before the deeper target?</summary><p>So that any reader of the target can always look the request up; the reverse order could expose a dangling id.</p></details><details><summary>Why is html-channel pinned to a commit?</summary><p>concept-atlas uses its internal store and registry, which have no stability promise.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>// a round of two questions, as recorded\nrecord(\"req-a\", {type: \"question\", node: \"r.2.3\", text: \"Why fold, not stop?\"})\nrecord(\"req-b\", {type: \"flag\", node: \"r.3.1\", text: \"Which CDN?\"})\nrecord(\"round-c\", {type: \"round\", requests: [\"req-a\", \"req-b\"]})\nrecord(\"deeper\", \"round-c\")</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>concept-atlas reuses html-channel's existing decision mechanism instead of adding a protocol. A map is session <code>atlas-&lt;slug&gt;</code>, page <code>atlas</code>. <code>htmlChannel.record(id, value)</code> appends an entry; the special id <code>deeper</code> is html-channel's “the reader wants more about X” signal.</p><p>Each request is recorded in two steps: the request body under a fresh id like <code>req-m3k9-x1y2z3</code> (millisecond stamp plus random characters, unique across tabs), then <code>deeper = \"req-m3k9-x1y2z3\"</code>. <code>requests/open-requests</code> walks the deeper targets in order, looks each id up, and expands a round into its members. Recording the body first means a target always resolves.</p><p>html-channel's store and registry aren't a documented interface, so <code>bb.edn</code> pins a commit and <code>channel.clj</code> is the only namespace that requires them.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "html-channel stores whatever the page records, append-only, in the session's decisions.jsonl. The viewer records each request under its own req- id first, then records that id as the page's 'deeper' target; a round records its members, then a round- id listing them as the target. concept-atlas reads these entries only through channel.clj.",
+      "title" : "html-channel records it"
+    },
+    "r.4.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A map is html-channel session atlas-<slug>, holding the single page atlas.",
+      "title" : "One session, one page"
+    },
+    "r.4.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Request first, target second, so wait never meets a target it can't look up.",
+      "title" : "Two-step recording"
+    },
+    "r.4.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "html-channel's store isn't a public interface, so one namespace isolates every use.",
+      "title" : "Only channel.clj touches it"
+    },
+    "r.4.3" : {
+      "changed" : 5,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.3.1", "r.4.3.2", "r.4.3.3", "r.4.3.4" ],
+      "edgeType" : "how-step",
+      "gist" : "wait polls until an unresolved request exists, prints it with context, and exits.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>The reader clicks Expand while the map is filling. When does the agent hear?</summary><p>After it applies <code>setStatus ready</code>: the running wait then reports the queued request.</p></details><details><summary>Why does wait resolve Finish itself?</summary><p>Reporting it is all there is to serving it; resolving it stops the next wait reporting it again.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>{\"status\": \"requests\", \"glossary\": {…},\n \"requests\": [{\"id\": \"req-m3k9-x1y2z3\", \"type\": \"rerepresent\",\n   \"node\": \"r.3.2\", \"kind\": \"analogy\",\n   \"context\": {\"path\": [{\"id\": \"r\", …}, {\"id\": \"r.3\", …}, {\"id\": \"r.3.2\", …}],\n               \"summary\": \"…\", \"kinds\": [\"check\", \"diagram\", \"explanation\"],\n               \"siblings\": [{\"id\": \"r.3.1\", …}], \"children\": [{\"id\": \"r.3.2.1\", …}]}}]}</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The agent starts <code>concept-atlas wait &lt;slug&gt;</code> as a background command and ends its turn; the command's exit is what starts the next turn. A request recorded before the wait started counts the same as one recorded during it.</p><p><code>requests/report</code> decides the status. <code>end</code> if a Finish is open (the wait then resolves it itself, so it's reported once); <code>requests</code> if anything servable is open; <code>idle</code> otherwise. While the map is <code>filling</code>, only Finish is servable: everything else stays queued.</p><p>Each request comes with <code>context</code>: the path from the root as gist briefs, the node's summary, the kinds it has, the representation the request was anchored to, and its siblings and children. That's enough to write a fitting answer while the full map stays out of the agent's context. <code>pending</code> prints the same report without blocking.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "wait/await-requests loops every 500 ms: read the reader's entries, read the map, build a report. It returns when the status is requests or end, or after the idle timeout (30 minutes by default). The report gives each request a context, so the agent can answer without reading map.json.",
+      "title" : "wait wakes the agent"
+    },
+    "r.4.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The agent runs wait in the background; its exit starts the agent's next turn.",
+      "title" : "A background command"
+    },
+    "r.4.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "requests to answer, end when Finish was clicked, idle after 30 quiet minutes.",
+      "title" : "Three statuses"
+    },
+    "r.4.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Path as gists, summary, anchored representation, siblings and children: no map reading needed.",
+      "title" : "Context per request"
+    },
+    "r.4.3.4" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "While the map is filling only Finish is reported; other requests wait for ready.",
+      "title" : "Queued while filling"
+    },
+    "r.4.4" : {
+      "changed" : 5,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.4.1", "r.4.4.2", "r.4.4.3" ],
+      "edgeType" : "how-step",
+      "gist" : "A patch changes the map and ends with resolve, naming the nodes that answer.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>What answers a flag saying a summary is wrong?</summary><p>A <code>revise</code> of that node with a corrected summary and a note saying what changed, then <code>resolve</code>.</p></details><details><summary>What happens if the patch forgets resolve?</summary><p>The map changes, but the request stays open and is reported by the next wait.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>[{\"op\": \"setRep\", \"id\": \"r.3.2\", \"kind\": \"analogy\",\n  \"rep\": {\"format\": \"html\", \"body\": \"&lt;p&gt;Like a projector behind a frame…&lt;/p&gt;\"}},\n {\"op\": \"resolve\", \"request\": \"req-m3k9-x1y2z3\", \"by\": [\"r.3.2#analogy\"]}]</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The mapping from request to operation is fixed in ATLAS.md. <strong>expand</strong>: <code>fill</code> the node if it has no summary; otherwise fill its gist-only children or <code>addNode</code> a new level. <strong>rerepresent</strong>: <code>setRep</code> for the asked kind, honouring any text on how. <strong>question</strong>: <code>addQA</code> when short, a new node when it's a topic. <strong>flag</strong>: <code>revise</code> with a note, or <code>setRep</code> to fix the faulty body.</p><p><code>resolve</code> takes the request id and <code>by</code>, a list of <code>\"node\"</code> or <code>\"node#kind\"</code> targets. <code>apply</code> checks the request really was recorded, isn't already resolved, and that every target exists; the viewer then links the request to those targets. An optional <code>note</code> explains, for example, a decline.</p><p>A request the agent skips is not lost: it stays open and the next wait reports it again.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "The agent answers each request with a patch that changes the map and ends with resolve. The answer depends on the type: expand fills or grows, rerepresent sets a kind, a question becomes Q&A or a new node, a flag becomes a revise or replaced body. resolve's by field names what answered it.",
+      "title" : "The agent answers"
+    },
+    "r.4.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "expand fills or adds nodes; rerepresent sets a kind; questions add Q&A; flags revise.",
+      "title" : "Answer by type"
+    },
+    "r.4.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "by lists nodes or node#kind targets; the viewer links each request to them.",
+      "title" : "resolve and by"
+    },
+    "r.4.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "A request left unresolved appears again in the next wait's report.",
+      "title" : "Unresolved means repeated"
+    },
+    "r.4.5" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.4.5.1", "r.4.5.2", "r.4.5.3" ],
+      "edgeType" : "how-step",
+      "gist" : "The next poll adopts the patched map, and the request shows as answered.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>You clear your browser's storage. Do answered requests disappear from the panel?</summary><p>No; the map's resolved field keeps a copy of each answered request.</p></details><details><summary>What does the agent do after a wait reports end?</summary><p>It doesn't wait again; it tells the user what the map holds and that it can be reopened.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<p>One full turn: you click Expand; within about 0.5 s (wait's poll interval) wait exits; the agent writes and applies a fill of the node's children (a 4-node expansion took 52 s in spike 2); within 1 s your tab shows them below the node you never left, each badged new; your request row reads <em>answered → r.3.2.1, r.3.2.2 …</em></p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The requests panel lists every request this browser sent plus every request the map has resolved. Its state comes from <code>requests/status</code>: <em>queued</em> while the map is filling, <em>sent</em> while open, <em>answered</em> once <code>resolved</code> has its id, with links to each <code>by</code> target. Notes to self show as notes.</p><p>Because <code>resolved</code> stores a copy of the original request, the history travels with <code>map.json</code>: a map opened on another machine, or after the browser's storage is cleared, still shows what was asked and what answered it.</p><p>The agent then runs <code>wait</code> again and ends its turn. On <code>end</code> or <code>idle</code> it stops waiting and tells the user the map persists and can be reopened with <code>concept-atlas open</code>.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Within a second of apply, the viewer adopts the new version: the answering node gets a new badge and the request row turns answered, linked to its targets. Then the agent restarts wait and ends its turn, and the loop repeats until Finish or idle.",
+      "title" : "The reader sees it"
+    },
+    "r.4.5.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "sent, queued while filling, answered once resolved; notes to self stay notes.",
+      "title" : "Request states"
+    },
+    "r.4.5.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Resolved requests are copied into the map, so another browser still shows them.",
+      "title" : "History travels with the map"
+    },
+    "r.4.5.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The agent restarts wait and ends its turn; the loop repeats until Finish.",
+      "title" : "Then wait again"
+    },
+    "r.5" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.5.1", "r.5.2", "r.5.3", "r.5.4", "r.5.5" ],
+      "edgeType" : "part-of",
+      "gist" : "bb build compiles the viewer into committed files; tests, CI and spikes keep it honest.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why is resources/ committed?</summary><p>So installing with bbin needs only babashka, no Node or squint.</p></details><details><summary>You edit resources/concept_atlas/ATLAS.md directly. What happens?</summary><p>The next <code>bb build</code> overwrites it from the root <code>ATLAS.md</code>, and CI would flag the drift. Edit the root file.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>npm i              # squint, only for building the viewer\nbb build           # viewer/ -&gt; resources/concept_atlas/viewer/, ATLAS.md copied\npython3 -m venv .venv &amp;&amp; .venv/bin/pip install playwright jsonschema\n.venv/bin/playwright install chromium\nbb test            # unit tests, schema test, browser loop\nbb example         # rebuild examples/git-history/map.json</code></pre>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p><code>bb.edn</code> is the hub: it puts <code>src</code> and <code>resources</code> on the classpath, pins html-channel as a git dependency, declares the <code>concept-atlas</code> binary for bbin, and defines three tasks. <code>bb build</code> compiles the viewer and copies <code>ATLAS.md</code>; <code>bb example</code> rebuilds the worked example map from its patches; <code>bb test</code> runs the Clojure tests, then <code>test/schema.py</code> and <code>test/loop.py</code>.</p><p>Committing build output is a deliberate trade: users install with <code>bbin install</code> and need only babashka; developers need <code>npm i</code> for squint. CI keeps the two honest by rebuilding and failing on any diff.</p><p>The <code>ai/</code> folder is the design record: the motivation, the accepted spec for milestone 1, and four spikes whose findings decided the architecture.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "The command is plain Clojure run by babashka from src/; the viewer is ClojureScript compiled by squint, and the build output in resources/ is committed so installing needs no Node. Unit tests cover the pure cores, a Playwright test scripts the whole loop with no model, and CI fails if committed output drifts. ai/ records why and how the design was chosen.",
+      "title" : "How it's developed"
+    },
+    "r.5.1" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.5.1.1", "r.5.1.2", "r.5.1.3" ],
+      "edgeType" : "part-of",
+      "gist" : "squint compiles viewer/src; imports are pointed at a local core; ATLAS.md is copied.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why are the .cljs files compiled in sorted order?</summary><p>squint's gensym counter runs across files; a fixed order keeps the output identical between builds, which CI's drift check relies on.</p></details><details><summary>What tells new which files to copy?</summary><p><code>files.edn</code>, written by the build.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<table><tr><th>Source</th><th>Built copy</th></tr><tr><td><code>viewer/src/atlas/main.cljs</code></td><td><code>resources/…/viewer/viewer/atlas/main.mjs</code></td></tr><tr><td><code>viewer/atlas.html</code></td><td><code>resources/…/viewer/atlas.html</code></td></tr><tr><td><code>viewer/atlas.css</code></td><td><code>resources/…/viewer/viewer/atlas.css</code></td></tr><tr><td><code>node_modules/squint-cljs/…/core.js</code></td><td><code>resources/…/viewer/viewer/squint-core.js</code></td></tr><tr><td><code>ATLAS.md</code></td><td><code>resources/concept_atlas/ATLAS.md</code></td></tr></table>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The task first compiles all <code>.cljs</code> files in sorted order (squint's gensym counter runs across files, so a stable order gives stable output and clean diffs). Compiled modules import <code>'squint-cljs/core.js'</code>, a bare specifier a browser can't resolve, so each import is rewritten to a relative path such as <code>'../squint-core.js'</code> computed from the module's depth, and <code>squint-core.js</code> is copied next to them.</p><p>It then writes <code>files.edn</code>, the exact list of files <code>viewer/install!</code> copies into a map's directory, so adding a viewer file needs no code change. Finally it copies <code>ATLAS.md</code> into <code>resources/</code> for <code>guide</code> to read from the classpath.</p><p>Sources live in <code>viewer/</code> and at the root; <code>resources/concept_atlas/</code> is generated and should never be hand-edited.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "bb build runs squint over viewer/src, rewrites each module's squint import to a relative squint-core.js, copies the stylesheet and page, writes files.edn listing the viewer's files, and copies ATLAS.md into resources. The result is a self-contained viewer that new and open --upgrade copy byte for byte.",
+      "title" : "bb build"
+    },
+    "r.5.1.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Each module imports a copied squint-core.js, so installing and running need no Node.",
+      "title" : "Self-contained modules"
+    },
+    "r.5.1.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Lists exactly the viewer files that new copies into each map's directory.",
+      "title" : "files.edn"
+    },
+    "r.5.1.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "ATLAS.md and viewer/ are sources; resources/ holds only generated copies.",
+      "title" : "Edit sources, not copies"
+    },
+    "r.5.2" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.5.2.1", "r.5.2.2", "r.5.2.3" ],
+      "edgeType" : "part-of",
+      "gist" : "Clojure tests cover patches, the map file, requests, wait and the CLI.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why does bb test run the Clojure tests itself instead of a plain test command?</summary><p>html-channel is supplied by bb.edn's deps, which only a bb task puts on the classpath.</p></details><details><summary>What catches a change that silently alters patch output?</summary><p>Rebuilding <code>examples/git-history/map.json</code> and diffing it, as CI does.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>;; the shape of a pure test\n(let [{:keys [atlas problems]}\n      (patch/apply-ops empty-atlas\n                       [{\"op\" \"addNode\" \"id\" \"r.1\" \"node\" {…}}]\n                       ctx)]\n  (is (nil? atlas))\n  (is (re-find #\"doesn't exist\" (get-in problems [0 \"text\"]))))</code></pre><p>Here <code>r.1</code> extends a parent <code>r</code> that doesn't exist, so the patch is refused.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Because <code>patch</code>, <code>rules</code> and <code>requests</code> touch no files, their tests build atlases as literals and assert on results. <code>map_file_test</code> and <code>wait_test</code> exercise the parts with side effects: the lock, atomic writes, the version rule, and wait's statuses. <code>cli_test</code> runs subcommands end to end; <code>test_support</code> holds shared fixtures.</p><p>The tests run inside the <code>bb test</code> task rather than with a bare classpath, because <code>bb.edn</code> is what supplies html-channel.</p><p><code>examples/git-history/</code> holds a skeleton patch, a fill patch, and the <code>map.json</code> they produce. <code>bb example</code> regenerates the map, so any change to patch semantics shows up as a diff. <code>test/schema.py</code> validates maps against <code>map.schema.json</code>, keeping the schema and the code from drifting apart.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "Clojure tests in test/concept_atlas cover patch, map_file, requests, wait and the CLI, run by a custom runner inside bb test so html-channel is on the classpath. The pure cores make most tests data-in, data-out. A worked example map is rebuilt from two patches, and a Python test validates maps against the JSON schema.",
+      "title" : "Unit tests"
+    },
+    "r.5.2.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "patch, rules and requests take data and return data, so most tests need no files.",
+      "title" : "Pure cores"
+    },
+    "r.5.2.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "examples/git-history is rebuilt from its two patches, exercising skeleton and fill.",
+      "title" : "The worked example"
+    },
+    "r.5.2.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "schema.py validates maps against map.schema.json.",
+      "title" : "Schema test"
+    },
+    "r.5.3" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.5.3.1", "r.5.3.2", "r.5.3.3" ],
+      "edgeType" : "part-of",
+      "gist" : "loop.py plays the agent with a script and the reader with headless Chromium.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Which scenario proves a hand-edited script can't run?</summary><p>I.</p></details><details><summary>How does the test show the tab never reloaded?</summary><p>It checks the page is still at html-channel revision 1 and that in-page state (position, detail, scroll, draft) survived.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<pre><code>$ .venv/bin/python test/loop.py\nA  an empty map shows a placeholder                         ok\nB  the skeleton appears in the open tab without a reload     ok\n…\nL  Finish ends the wait; page still at revision 1           ok</code></pre><p>(Output shape illustrative; scenario names are from the file's docstring.)</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>This is the test that proves the central promise. It starts html-channel on a test port in a sandbox, creates a map, and drives Playwright through the scenarios: an empty-map placeholder (A); the skeleton appearing without reload and key moves (B); a request during filling being queued (C); four fills applied at once while position, detail, scroll and a draft survive (D); the map turning ready and the queued request being reported and answered (E); formats in the hash surviving a reload (F); one-click requests for missing formats (G); drafts, rounds and never-sent comments (H); diagram failures reported and scripts in a hand-edited map not running (I); overview, reading order, links and back (J); no agent, request stays sent (K); and Finish ending the wait with the page still at revision 1 (L).</p><p>It uses the same installed html-channel users run, so it catches integration breaks the unit tests can't.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "test/loop.py runs the whole loop with no model: a Python script plays the agent by calling the real concept-atlas command, and headless Chromium plays the reader against a real html-channel server. Twelve scenarios, A to L, go from an empty map to Finish, asserting the page never reloads and the reader never loses their place.",
+      "title" : "The browser loop test"
+    },
+    "r.5.3.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "From an empty map to Finish: queueing, fills, formats, drafts, overview and safety.",
+      "title" : "Scenarios A–L"
+    },
+    "r.5.3.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The page must stay at revision 1 and keep position, detail and drafts.",
+      "title" : "No reload, asserted"
+    },
+    "r.5.3.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "The test drives an installed html-channel server, the same one users run.",
+      "title" : "Real html-channel"
+    },
+    "r.5.4" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.5.4.1", "r.5.4.2", "r.5.4.3" ],
+      "edgeType" : "part-of",
+      "gist" : "On macOS and Linux, CI rebuilds everything and fails if committed output drifted.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why must CI's html-channel match bb.edn's pin?</summary><p>The command uses html-channel's internals as a library while the test serves pages with the binary; both must be the same version to agree on the store.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<p>You change <code>viewer/src/atlas/view.cljs</code> and push without running <code>bb build</code>. CI rebuilds, <code>git diff --exit-code</code> sees a change in <code>resources/concept_atlas/viewer/viewer/atlas/view.mjs</code>, and the job fails before any test runs.</p>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>The workflow in <code>.github/workflows/ci.yml</code> sets up babashka 1.13.226, Node 22 and Python 3.11, then <code>npm ci</code>. The key step is <em>build outputs and the example map are committed and current</em>: <code>bb build &amp;&amp; bb example &amp;&amp; git diff --exit-code</code>, plus a porcelain check for untracked files under <code>resources</code> and <code>examples</code>. This is what makes committing generated files safe.</p><p>It then installs bbin and html-channel at <code>--git/sha 2fdb036…</code>, the same commit bb.edn uses as a library, so the server in the browser test and the library in the command agree. Finally it creates the venv with Playwright and jsonschema and runs <code>bb test</code>.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "GitHub Actions runs on macOS and Linux for every push and pull request. It rebuilds the viewer and the example map and fails if git sees any difference, installs the exact html-channel commit bb.edn pins, then runs the full bb test, browser loop included.",
+      "title" : "CI"
+    },
+    "r.5.4.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "bb build and bb example, then git diff --exit-code over resources and examples.",
+      "title" : "Drift check"
+    },
+    "r.5.4.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "CI installs the same html-channel commit that bb.edn pins as a library.",
+      "title" : "Pinned html-channel"
+    },
+    "r.5.4.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Unit tests, the schema test and the browser loop run on every push.",
+      "title" : "Full suite"
+    },
+    "r.5.5" : {
+      "changed" : 6,
+      "childOrder" : "sequence",
+      "children" : [ "r.5.5.1", "r.5.5.2", "r.5.5.3" ],
+      "edgeType" : "part-of",
+      "gist" : "ai/ holds why it exists, what it must do, and four spikes that tested assumptions.",
+      "representations" : {
+        "check" : {
+          "body" : "<details><summary>Why doesn't the viewer use html-channel's Done button?</summary><p>Spike 1: after Done, every wait returns done at once until cleared, masking later requests.</p></details><details><summary>Which spike motivated keeping 'answered' state in map.json?</summary><p>Spike 3: the channel wake-up lists every target, served or not.</p></details>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "example" : {
+          "body" : "<table><tr><th>Spike</th><th>Found</th><th>So the code</th></tr><tr><td>1 no-reload loop</td><td>stale Done masks requests</td><td>never uses Done; Finish is an end request</td></tr><tr><td>2 size and latency</td><td>parallel fill ≈ 0.56× time</td><td>skeleton first, then fills per branch</td></tr><tr><td>3 channel wake</td><td>events don't say what's new</td><td>wait + resolved in the map</td></tr><tr><td>4 on-demand rendering</td><td>Mermaid ids collide</td><td><code>atlas-diagram-N</code> ids in body.cljs</td></tr></table>",
+          "format" : "html",
+          "status" : "ready"
+        },
+        "explanation" : {
+          "body" : "<p>Most features trace back here. The map's shape (gists, levels with typed ladders, several representations per node) comes from the motivation's three axes. The spec's decision table fixes the architecture: copy the viewer per map, <code>wait</code> as a background command, every request a unique Deeper target, never Done, queue during the first fill.</p><p>The spikes explain the non-obvious parts. <strong>1</strong> showed a fixed page plus polled data never reloads, but a stale Done blocks later requests: hence no Done. <strong>2</strong> timed generation: 85 nodes took one agent 294 s, a skeleton plus four parallel fills 166 s, a 4-node expansion 52 s: hence skeleton-then-parallel-fill. <strong>3</strong> found html-channel's channel wake-up can't tell new requests from served ones: hence <code>wait</code> and <code>resolved</code> as the cursor. <strong>4</strong> found the kit's Mermaid adapter reuses ids: hence unique diagram ids.</p>",
+          "format" : "html",
+          "status" : "ready"
+        }
+      },
+      "summary" : "ai/ is the design record. motivation.md argues that understanding is now the bottleneck and models it as compression, level and representation; spec.md is the accepted milestone-1 spec with its decisions; four spikes each tested a prediction that shaped the architecture. The html-channel folder holds pages from the design discussion.",
+      "title" : "Design record"
+    },
+    "r.5.5.1" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "Understanding, not information, is the bottleneck: compression, level and representation.",
+      "title" : "Motivation"
+    },
+    "r.5.5.2" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "ai/spec.md states what the system must do; ATLAS.md is its agent-facing half.",
+      "title" : "Spec"
+    },
+    "r.5.5.3" : {
+      "changed" : 1,
+      "childOrder" : "sequence",
+      "children" : [ ],
+      "edgeType" : "part-of",
+      "gist" : "No-reload loop, generation latency, channel wake, on-demand rendering: each prediction tested.",
+      "title" : "Spikes"
+    }
+  },
+  "resolved" : {
+    "req-mwhy5fzs-89prze" : {
+      "at" : "2026-11-15T14:45:45.982194Z",
+      "by" : [ "r#example" ],
+      "request" : {
+        "kind" : "example",
+        "node" : "r",
+        "type" : "rerepresent"
+      }
+    }
+  },
+  "root" : "r",
+  "status" : "ready",
+  "version" : 7
+}
