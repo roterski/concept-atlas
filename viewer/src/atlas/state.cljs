@@ -24,6 +24,11 @@
 
 (def ^:private storage-prefix (str "concept-atlas:" js/location.pathname ":"))
 
+(defn own-key?
+  "True when the storage key `k` belongs to this map."
+  [k]
+  (and (string? k) (.startsWith k storage-prefix)))
+
 (defn stored
   "The JSON value stored under `k` for this map, or `default`."
   [k default]

@@ -165,3 +165,54 @@
     (doseq [f (fs/glob "viewer/src" "**.cljs")
             op ["addNode" "setRep" "addQA" "addLink" "setStatus" "setGlossary"]]
       (is (not (str/includes? (slurp (fs/file f)) op)) (str op " in " f)))))
+
+(defn- one-line-error?
+  "True when a failed run said what went wrong in one line, with no stack trace."
+  [r]
+  (and (= 1 (:exit r))
+       (= 1 (count (str/split-lines (str/trim (:err r)))))
+       (not (str/includes? (:err r) "Stack trace"))))
+
+(deftest new-takes-its-header-as-text
+  (let [root (temp-root)]
+    (testing "a concept that looks like a number stays text"
+      (is (zero? (:exit (run root ["new" "num" "--concept" "1984" "--audience" "42" "--goal" "7"]))))
+      (is (= ["1984" "42" "7"] (map #(get (map-file/read-atlas (fs/path root "atlas-num")) %) ["concept" "audience" "goal"]))))
+    (testing "a missing or empty concept is refused in one line, and nothing is created"
+      (doseq [args [["new" "bare" "--concept"] ["new" "empty" "--concept" ""] ["new" "blank" "--concept" "   "]]]
+        (let [r (run root args)]
+          (is (one-line-error? r) (pr-str args (:err r)))
+          (is (not (fs/exists? (fs/path root (str "atlas-" (second args)))))))))
+    (testing "check refuses a header that isn't text"
+      (let [dir (fs/path root "atlas-num")]
+        (map-file/write-atlas! dir (assoc (map-file/read-atlas dir) "concept" 42))
+        (is (some #(= "concept, audience and goal must be text" (get % "text"))
+                  (get (:json (run root ["check" "num"])) "problems")))))))
+
+(deftest every-failure-is-one-line
+  (let [root (temp-root)
+        dir (new-map! root "alpha")]
+    (new-map! root "beta")
+    (testing "a bad option value"
+      (let [r (run root ["wait" "alpha" "--idle" "abc"])]
+        (is (one-line-error? r) (:err r))
+        (is (str/includes? (:err r) "--idle"))))
+    (testing "a map directory that can't be written"
+      (fs/set-posix-file-permissions dir "r-xr-xr-x")
+      (try
+        (let [r (run root ["apply" "alpha" (patch-file! root "p.json" [(node-op "r")])])]
+          (is (one-line-error? r) (:err r))
+          (is (str/starts-with? (:err r) "concept-atlas: permission denied: ")))
+        (finally (fs/set-posix-file-permissions dir "rwxr-xr-x"))))
+    (testing "a corrupt map.json: every command names the file in one line"
+      (spit (fs/file dir "map.json") "{\"version\": 3, \"nod")
+      (doseq [args [["pending" "alpha"] ["open" "alpha"] ["check" "alpha"] ["wait" "alpha" "--idle" "1"]
+                    ["apply" "alpha" (patch-file! root "q.json" [])]]]
+        (let [r (run root args)]
+          (is (one-line-error? r) (pr-str args (:err r)))
+          (is (str/includes? (:err r) "map.json is not valid JSON") (pr-str args)))))
+    (testing "list reports the bad map in its place, and still lists the others"
+      (let [r (run root ["list"])]
+        (is (zero? (:exit r)))
+        (is (= [["alpha" true] ["beta" false]]
+               (map (juxt #(get % "slug") #(contains? % "error")) (:json r))))))))

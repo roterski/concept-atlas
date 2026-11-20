@@ -83,7 +83,7 @@
   (when kind
     (cond
       (some #(= kind %) (view/ready-kinds (focused-node))) (set-format! kind)
-      (view/requested? (:atlas @state) (:focus @state) kind) nil
+      (requests/awaiting? (:atlas @state) "rerepresent" (:focus @state) kind) nil
       :else (do (requests/send-now! {:type "rerepresent" :node (:focus @state) :kind kind})
                 (render!)))))
 
@@ -121,7 +121,11 @@
    :set-format! set-format!
    :set-detail! set-detail!
    :request-kind! pick-kind!
-   :expand! (fn [] (requests/send-now! {:type "expand" :node (:focus @state)}) (render!))
+   :expand! (fn []
+              (let [{:keys [atlas focus]} @state]
+                (when-not (requests/awaiting? atlas "expand" focus nil)
+                  (requests/send-now! {:type "expand" :node focus})))
+              (render!))
    :compose! compose!
    :composer-typed! (fn [text] (st/store! "composer" text))
    :remove-draft! (fn [id] (requests/remove-draft! id) (render!))
@@ -151,7 +155,9 @@
                  "o" (:toggle-overview! actions)
                  "Backspace" back!
                  "Escape" #(when (:overview @state) ((:toggle-overview! actions)))
-                 (when (re-matches #"[1-7]" k) #(pick-kind! (get view/kinds (dec (parse-long k))))))]
+                 ;; a number key chooses the format to read. It never sends a request: asking for a
+                 ;; missing format takes a click on its dashed button
+                 (when (re-matches #"[1-7]" k) #(set-format! (get view/kinds (dec (parse-long k))))))]
       (when move
         (.preventDefault e)
         (move)))))
@@ -194,6 +200,8 @@
   (view/mount! actions)
   (restore-view!)
   (.addEventListener js/document "keydown" on-key)
+  ;; another tab of this map changed its drafts or what was seen: show the same
+  (.addEventListener js/window "storage" (fn [e] (when (st/own-key? (.-key e)) (render!))))
   (.addEventListener js/window "hashchange"
                      (fn [_]
                        (restore-view!)

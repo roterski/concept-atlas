@@ -86,6 +86,19 @@
     (= "filling" (:status atlas)) "queued"
     :else "sent"))
 
+(declare all)
+
+(defn awaiting?
+  "True when the reader already sent a request of `type` on `node` (and, when
+  given, for `kind`) that the map hasn't answered: sending it again would only
+  make the agent do the same work twice."
+  [atlas type node kind]
+  (boolean (some (fn [{:keys [value state]}]
+                   (and (= type (:type value)) (= node (:node value))
+                        (or (nil? kind) (= kind (:kind value)))
+                        (not= "answered" state)))
+                 (all atlas))))
+
 (defn all
   "Every request and comment to show, newest first, as {:id :value :at :state :by :note}:
   the reader's own, plus those the map holds as resolved (recorded verbatim there,

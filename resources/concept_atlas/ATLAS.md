@@ -66,6 +66,7 @@ Give every fill agent this brief, with the output of `concept-atlas open <slug>`
 > Take colors only from `var(--hc-fg)`, `--hc-muted`, `--hc-line`, `--hc-card`, `--hc-accent`, `--hc-good`, `--hc-warn`, `--hc-bad`, set with `style`.
 > No scripts, no event handlers, nothing loaded from another host: `apply` refuses them.
 > A diagram is `<pre data-viz="mermaid">…</pre>`. Math is `<pre data-viz="katex">…</pre>` or, inline, `<span data-viz="katex">…</span>`.
+> Inside those blocks, write `<` as `&lt;`: Mermaid's line break is `&lt;br/&gt;`, and `a<b` in TeX is `a&lt;b`. A raw `<` before a letter is read as a tag, and `apply` refuses it.
 > A check is two or three questions, each a `<details>` with the question in its `<summary>` and the answer inside.
 > Lengths: explanation 120–180 words, analogy 60–100.
 > Write the patch as a JSON file, then run `concept-atlas apply <slug> <file>`. If it is refused, fix what it names and apply again.

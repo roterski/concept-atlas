@@ -91,6 +91,23 @@ return "sent"} else {
 return null}}};
 
 };
+var awaiting_QMARK_ = function (atlas, type, node, kind) {
+return squint_core.boolean$(squint_core.some((function (p__5) {
+const map___1_3 = p__5;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const value_5 = squint_core.get(map___1_4, "value");
+const state_6 = squint_core.get(map___1_4, "state");
+if (squint_core._EQ_(type, squint_core.get(value_5, "type"))) {
+if (squint_core._EQ_(node, squint_core.get(value_5, "node"))) {
+if ((((kind == null)) || (squint_core._EQ_(kind, squint_core.get(value_5, "kind"))))) {
+return !("answered" === state_6)} else {
+return false}} else {
+return false}} else {
+return false};
+
+}), all(atlas)));
+
+};
 var all = function (atlas) {
 const sent_1 = squint_core.get(squint_core.deref(state.state), "sent");
 const resolved_2 = (() => {
@@ -135,4 +152,4 @@ return squint_core.vec(squint_core.sort_by("at", rows_6)).reverse();
 
 };
 
-export { send_now_BANG_, save_comment_BANG_, drafts, remove_draft_BANG_, load_sent_BANG_, add_draft_BANG_, status, send_round_BANG_, all, finish_BANG_ }
+export { awaiting_QMARK_, send_now_BANG_, save_comment_BANG_, drafts, remove_draft_BANG_, load_sent_BANG_, add_draft_BANG_, status, send_round_BANG_, all, finish_BANG_ }

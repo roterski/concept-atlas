@@ -12,6 +12,7 @@
   - `version` rises by exactly one per `update!` that changes the atlas."
   (:require [babashka.fs :as fs]
             [cheshire.core :as json]
+            [clojure.string :as str]
             [clojure.walk :as walk])
   (:import [java.nio.file Files FileAlreadyExistsException]
            [java.nio.file.attribute FileAttribute]))
@@ -28,11 +29,20 @@
    "glossary" {} "nodes" {} "resolved" {}})
 
 (defn read-atlas
-  "The atlas in `dir`. Pre: it exists; otherwise throws."
+  "The atlas in `dir`.
+  Pre: map.json exists and holds a map; otherwise throws one line naming the file."
   [dir]
-  (when-not (exists? dir)
-    (throw (ex-info (str "no map at " (file dir) "; create it with `concept-atlas new`") {})))
-  (json/parse-string (slurp (fs/file (file dir)))))
+  (let [f (file dir)]
+    (when-not (exists? dir)
+      (throw (ex-info (str "no map at " f "; create it with `concept-atlas new`") {})))
+    (let [atlas (try (json/parse-string (slurp (fs/file f)))
+                     (catch Exception e
+                       (throw (ex-info (str f " is not valid JSON (" (first (str/split-lines (str (ex-message e))))
+                                            "); restore it from git") {}))))]
+      (when-not (and (map? atlas) (integer? (get atlas "version"))
+                     (map? (get atlas "nodes")) (map? (get atlas "resolved")))
+        (throw (ex-info (str f " is not a concept-atlas map: it needs an integer version, and nodes and resolved objects") {})))
+      atlas)))
 
 (defn- sorted
   "`atlas` with every JSON object's keys sorted, so map.json diffs stay small."

@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- What the page may load, whatever a body says: images and media only from here or inline data,
+     scripts and styles only from here and the pinned CDN, requests only to html-channel. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; img-src 'self' data:; font-src 'self' data: https://cdn.jsdelivr.net; media-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Concept atlas</title>
 <link rel="stylesheet" href="/_kit/decide.css">
 <script src="/_kit/boot.js"></script>

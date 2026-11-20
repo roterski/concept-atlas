@@ -63,13 +63,6 @@
         sticky (:format @state)]
     (if (some #(= sticky %) ready) sticky (first ready))))
 
-(defn requested?
-  "True when the reader already asked for `kind` on `node` and it isn't answered yet."
-  [atlas node kind]
-  (boolean (some (fn [r] (and (= "rerepresent" (:type (:value r))) (= node (:node (:value r)))
-                              (= kind (:kind (:value r))) (not= "answered" (:state r))))
-                 (requests/all atlas))))
-
 ;; ---- regions ----------------------------------------------------------------------
 
 (defn- badge-new [atlas id]
@@ -126,7 +119,7 @@
            (cond
              (some #(= k %) ready)
              (el "button" {:type "button" :aria-pressed (str (= k shown)) :onclick #(set-format! k)} k)
-             (requested? atlas focus k)
+             (requests/awaiting? atlas "rerepresent" focus k)
              (el "button.atlas-requestable" {:type "button" :disabled true :title "Requested; not answered yet"} k " …")
              :else
              (el "button.atlas-requestable" {:type "button" :onclick #(request-kind! k)
@@ -134,12 +127,14 @@
 
 (defn- draw-body!
   "Redraws the focused node's body only when what it shows changed: `key`
-  holds the node, the kind, the detail level and the node's change stamp."
+  holds the node, the kind shown, the format chosen, the detail level and the
+  node's change stamp."
   [focus n]
   (let [holder (region "atlas-body")
         kind (shown-kind n)
         detail (:detail @state)
-        key (.join [focus kind detail (or (:changed n) 0)] "|")]
+        ;; the chosen format too: when the node lacks it, the shown kind stays put but the note changes
+        key (.join [focus kind (:format @state) detail (or (:changed n) 0)] "|")]
     (when (not= key (.. holder -dataset -shown))
       (set! (.. holder -dataset -shown) key)
       (.replaceChildren holder)
@@ -183,8 +178,11 @@
                        :when to]
                    (el "button" {:type "button" :onclick #(go-link! (:to link)) :title (:gist to)}
                        (:type link) " → " (:title to)))))
-           (el "button.atlas-expand" {:type "button" :onclick expand!}
-               (if (tree/filled? n) "Go deeper here" "Write this node")))))
+           (if (requests/awaiting? atlas "expand" focus nil)
+             (el "button.atlas-expand" {:type "button" :disabled true :title "Already asked; the answer appears here when it is ready"}
+                 "Asked to go deeper …")
+             (el "button.atlas-expand" {:type "button" :onclick expand!}
+                 (if (tree/filled? n) "Go deeper here" "Write this node"))))))
 
 (defn- draw-neighbours! [atlas focus actions]
   (let [left (tree/sibling atlas focus -1)

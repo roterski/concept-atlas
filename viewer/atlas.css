@@ -31,6 +31,9 @@ body { max-width: 76rem; }
 .atlas-summary { font-weight: 500; }
 .atlas-note, .atlas-revised { color: var(--hc-muted); font-style: italic; }
 .atlas-rep { overflow-wrap: anywhere; }
+/* a body an agent wrote: a containing block for anything fixed-position inside it, and a
+   stacking context its z-index can't leave, so it can never cover the viewer's controls */
+.atlas-agent-content { contain: layout paint; overflow-x: auto; }
 .atlas-rep.atlas-plain, .atlas-plain { white-space: pre-wrap; }
 .atlas-qa { margin-top: 1rem; }
 .atlas-qa h3, #atlas-children h3, #atlas-requests h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
@@ -48,9 +51,9 @@ body { max-width: 76rem; }
 .atlas-composer { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr auto; gap: .5rem; align-items: start; }
 .atlas-composer textarea { min-height: 2.6rem; }
 #atlas-requests ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
-.atlas-request { padding: .3rem .5rem; border-left: 3px solid var(--hc-line); }
+.atlas-request { padding: .3rem .5rem; border-left: 3px solid var(--hc-line); overflow-wrap: anywhere; }
 .atlas-request-here { border-left-color: var(--hc-accent); }
-.atlas-request-state { display: inline-block; min-width: 4.6rem; font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--hc-muted); }
+.atlas-request-state { display: inline-block; min-width: 5.6rem; margin-right: .5rem; font-size: .8em; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--hc-muted); }
 .atlas-request[data-state="answered"] .atlas-request-state { color: var(--hc-good); }
 .atlas-request[data-state="queued"] .atlas-request-state, .atlas-request[data-state="draft"] .atlas-request-state { color: var(--hc-warn); }
 .atlas-request-note { color: var(--hc-muted); margin-left: .4rem; }

@@ -4,6 +4,7 @@
             [babashka.fs :as fs]
             [cheshire.core :as json]
             [clojure.java.io :as io]
+            [clojure.string :as str]
             [concept-atlas.channel :as channel]
             [concept-atlas.map-file :as map-file]
             [concept-atlas.patch :as patch]
@@ -33,7 +34,7 @@
   --root defaults to $HTML_CHANNEL_ROOT, else ai/html-channel; relative to $CLAUDE_PROJECT_DIR, else the cwd
   --port defaults to $HTML_CHANNEL_PORT, else 8787")
 
-(def spec {:coerce {:port :long :idle :long :upgrade :boolean}
+(def spec {:coerce {:port :long :idle :long :upgrade :boolean :concept :string :audience :string :goal :string}
            :alias {:p :port :r :root}})
 
 (defn- print-json [data] (println (json/generate-string data {:pretty true})))
@@ -51,7 +52,8 @@
 
 (defn- new-map [slug {:keys [root port concept] :as opts}]
   (slug! "new" slug)
-  (when-not concept (throw (ex-info "usage: concept-atlas new <slug> --concept \"…\" [--audience \"…\"] [--goal \"…\"]" {})))
+  (when (str/blank? concept)
+    (throw (ex-info "usage: concept-atlas new <slug> --concept \"…\" [--audience \"…\"] [--goal \"…\"]; the concept can't be empty" {})))
   (channel/require-html-channel!)
   (let [root (channel/root-from root)
         dir (channel/map-dir root slug)]
@@ -118,12 +120,16 @@
 
 (defn- list-maps [{:keys [root port]}]
   (let [root (channel/root-from root)]
-    (print-json (vec (for [slug (channel/slugs root)
-                           :let [atlas (map-file/read-atlas (channel/map-dir root slug))]]
-                       (merge (header root slug port atlas)
-                              {"concept" (get atlas "concept")
-                               "nodes" (count (get atlas "nodes"))
-                               "openRequests" (count (requests/open-requests atlas (channel/reader-entries root slug)))}))))))
+    ;; one unreadable map is reported in its place, and doesn't hide the others
+    (print-json (vec (for [slug (channel/slugs root)]
+                       (try
+                         (let [atlas (map-file/read-atlas (channel/map-dir root slug))]
+                           (merge (header root slug port atlas)
+                                  {"concept" (get atlas "concept")
+                                   "nodes" (count (get atlas "nodes"))
+                                   "openRequests" (count (requests/open-requests atlas (channel/reader-entries root slug)))}))
+                         (catch clojure.lang.ExceptionInfo e
+                           {"slug" slug "url" (channel/page-url root slug port) "error" (ex-message e)})))))))
 
 (defn- check-map [slug {:keys [root]}]
   (slug! "check" slug)
@@ -134,22 +140,38 @@
 
 (defn guide-text [] (slurp (io/resource "concept_atlas/ATLAS.md")))
 
-(defn -main [& args]
-  (let [[cmd & more] args
-        {:keys [opts args]} (cli/parse-args more spec)]
+(defn- describe
+  "One line saying what went wrong, for an error no command anticipated."
+  [e]
+  ;; by name: babashka doesn't expose every java.nio exception class
+  (let [kind (.getSimpleName (class e))]
+    (case kind
+      "AccessDeniedException" (str "permission denied: " (ex-message e))
+      "NoSuchFileException" (str "no such file: " (ex-message e))
+      (str kind ": " (ex-message e)))))
+
+(defn -main
+  "Post: every failure is one line on stderr and exit 1, never a stack trace:
+  the agent reads this output, and acts on a sentence, not on a trace."
+  [& args]
+  (let [[cmd & more] args]
     (try
-      (case cmd
-        "new" (new-map (first args) opts)
-        "apply" (apply-patch (first args) (second args) opts)
-        "wait" (wait-for-requests (first args) opts)
-        "pending" (pending (first args) opts)
-        "open" (open-map (first args) opts)
-        "list" (list-maps opts)
-        "check" (check-map (first args) opts)
-        "guide" (print (guide-text))
-        "version" (println "concept-atlas" version)
-        (do (println usage) (System/exit (if cmd 1 0))))
+      (let [{:keys [opts args]} (cli/parse-args more spec)]
+        (case cmd
+          "new" (new-map (first args) opts)
+          "apply" (apply-patch (first args) (second args) opts)
+          "wait" (wait-for-requests (first args) opts)
+          "pending" (pending (first args) opts)
+          "open" (open-map (first args) opts)
+          "list" (list-maps opts)
+          "check" (check-map (first args) opts)
+          "guide" (print (guide-text))
+          "version" (println "concept-atlas" version)
+          (do (println usage) (System/exit (if cmd 1 0)))))
       (flush)
       (catch clojure.lang.ExceptionInfo e
         (binding [*out* *err*] (println (ex-message e)))
+        (System/exit 1))
+      (catch Exception e
+        (binding [*out* *err*] (println (str "concept-atlas: " (describe e))))
         (System/exit 1)))))

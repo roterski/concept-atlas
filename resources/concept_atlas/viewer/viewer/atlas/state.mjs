@@ -4,6 +4,12 @@ import * as atlas_DOT_tree from './tree.mjs';
 var details = ["gist", "summary", "full"];
 var state = squint_core.atom(({"atlas": null, "focus": null, "format": null, "detail": "full", "trail": [], "overview": false, "sent": ({}), "finished": false}));
 var storage_prefix = `${"concept-atlas:"}${location.pathname??''}${":"}`;
+var own_key_QMARK_ = function (k) {
+if (squint_core.string_QMARK_(k)) {
+return k.startsWith(storage_prefix)} else {
+return false};
+
+};
 var stored = function (k, default$) {
 try{
 const v_1 = localStorage.getItem(`${storage_prefix??''}${k??''}`);
@@ -94,4 +100,4 @@ return history.replaceState(null, "", `${"#"}${q_8.toString()??''}`);
 
 };
 
-export { write_hash_BANG_, store_BANG_, mark_seen_BANG_, unseen_below_QMARK_, state, stored, details, read_hash, unseen_QMARK_ }
+export { write_hash_BANG_, store_BANG_, mark_seen_BANG_, unseen_below_QMARK_, state, stored, details, read_hash, own_key_QMARK_, unseen_QMARK_ }

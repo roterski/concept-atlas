@@ -8,12 +8,14 @@
   D  four fills applied at once: the reader keeps position, detail, scroll and draft
   E  the map turns ready: the wait reports the queued request; a patch answers it
   F  formats: sticky, in the URL hash, restored by a reload; diagrams stay drawn
-  G  a missing format is requested with one click: the request, then the target
+  G  a number key only chooses the format; a missing format is requested with one click
   H  drafts survive a reload; a round is sent as one target; a comment is never sent
-  I  a diagram that fails is reported; a script in a hand-edited map does not run
+  I  a diagram that fails is reported; a hand-edited body runs no script, loads nothing from
+     another host (the page's content policy) and can't cover the viewer
   J  overview, reading order, links and back
-  K  with no agent, a request stays "sent"
-  L  Finish ends the wait; the page is still at revision 1 and passes html-channel's check
+  K  with no agent, a request stays "sent"; "go deeper" can't be sent twice
+  L  request labels don't overlap their text; a long request doesn't widen the page; a second tab sees drafts
+  M  Finish ends the wait; the page is still at revision 1 and passes html-channel's check
 """
 import json, subprocess
 from playwright.sync_api import sync_playwright, expect
@@ -55,8 +57,16 @@ def main():
 
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            page = browser.new_page(viewport={"width": 1100, "height": 900})
+            profile = browser.new_context(viewport={"width": 1100, "height": 900})
+            page = profile.new_page()
             page_errors = []
+            # the page's content policy. Playwright reports a request the policy stops as one that
+            # failed with "csp", so `outside` lists requests to another host it let go
+            blocked, tried = [], []
+            page.on("requestfailed", lambda r: blocked.append(r.url) if "csp" in (r.failure or "").lower() else None)
+            page.on("request", lambda r: tried.append(r.url)
+                    if not r.url.startswith(("http://127.0.0.1", "data:", "https://cdn.jsdelivr.net/")) else None)
+            outside = lambda: [u for u in tried if u not in blocked]
             page.on("pageerror", lambda e: page_errors.append(str(e)))
 
             # --- A: empty map
@@ -197,13 +207,18 @@ def main():
             # --- G: a missing format, requested with one click
             go(page, "r.2")
             before = len(sb.entries(SLUG))
+            press(page, "6")  # contrast, which r.2 lacks: it becomes the format to read, and nothing is sent
+            expect(page.locator(".atlas-note")).to_contain_text("No contrast here yet")
+            page.wait_for_timeout(800)
+            assert len(sb.entries(SLUG)) == before, "a number key sent a request"
+            assert not blocked and not outside(), (blocked, outside())  # the policy blocks nothing the viewer needs
             page.locator(".atlas-kinds button.atlas-requestable", has_text="contrast").click()
             wait_for(lambda: len(sb.entries(SLUG)) == before + 2, 5, "the re-represent request never reached the server")
             req, target = sb.entries(SLUG)[-2:]
             assert req["value"] == {"type": "rerepresent", "node": "r.2", "kind": "contrast"}, req
             assert (target["id"], target["value"]) == ("deeper", req["id"]), target
             expect(page.locator(".atlas-kinds button:disabled")).to_have_text("contrast …")
-            print("G ok: a dashed format chip sends a re-represent request, then its target")
+            print("G ok: a number key for a missing format sends nothing; its dashed chip sends the request, then its target")
 
             # --- H: drafts, a round, a comment
             page.select_option("#atlas-compose-type", "question")
@@ -251,7 +266,9 @@ def main():
             atlas = json.loads((map_dir / "map.json").read_text())
             atlas["nodes"]["r.4"]["representations"]["analogy"]["body"] = (
                 "<script>window.__ran = 1</script><img src=\"x\" onerror=\"window.__ran = 1\">"
-                "<button data-deeper=\"hijack\">go</button><p id=\"kept\" style=\"color:var(--hc-good)\">kept</p>")
+                "<button data-deeper=\"hijack\">go</button><p id=\"kept\" style=\"color:var(--hc-good)\">kept</p>"
+                "<p style=\"background:u\\72l(https://evil.example/escaped.png)\">styled</p>"
+                "<a href=\"https://evil.example/phish\" style=\"position:fixed;inset:0;z-index:99;background:var(--hc-bg)\">cover</a>")
             atlas["nodes"]["r.4"]["changed"] = atlas["version"] = atlas["version"] + 1
             (map_dir / "map.json").write_text(json.dumps(atlas))  # by hand: `apply` would refuse this body
             page.wait_for_timeout(1500)
@@ -260,7 +277,13 @@ def main():
             page.wait_for_timeout(300)
             assert page.evaluate("window.__ran") is None, "a script from a body ran"
             assert page.locator(".atlas-rep [data-deeper], .atlas-rep script, .atlas-rep button").count() == 0
-            print("I ok: a failed diagram keeps its source, shows a notice and is reported as viz; a script in a body never runs")
+            wait_for(lambda: "https://evil.example/escaped.png" in blocked, 3, "the external image was not blocked")
+            assert not outside(), "requests left for another host: %s" % outside()
+            finish = page.locator("#atlas-head button", has_text="Finish").bounding_box()
+            on_top = page.evaluate("([x, y]) => document.elementFromPoint(x, y).textContent",
+                                   [finish["x"] + finish["width"] / 2, finish["y"] + finish["height"] / 2])
+            assert on_top == "Finish", "a fixed-position body covers the viewer: %r is on top" % on_top
+            print("I ok: a failed diagram keeps its source, shows a notice and is reported as viz; a body runs no script, loads nothing from another host, and stays in its box")
 
             # --- J: overview, reading order, links, back
             go(page, "r")
@@ -289,11 +312,38 @@ def main():
             page.click(".atlas-expand")
             mine = page.locator(".atlas-request.atlas-request-here[data-state=sent]", has_text="Go deeper")
             expect(mine).to_have_count(1)
+            expect(page.locator(".atlas-expand")).to_be_disabled()
+            expect(page.locator(".atlas-expand")).to_have_text("Asked to go deeper …")
+            sent_expand = lambda: [e for e in sb.entries(SLUG) if e["value"] == {"type": "expand", "node": "r.4"}]
+            wait_for(lambda: len(sent_expand()) == 1 and sb.entries(SLUG)[-1]["value"] == sent_expand()[0]["id"], 5,
+                     "the first go deeper never reached the server")
+            before = len(sb.entries(SLUG))
+            page.locator(".atlas-expand").click(force=True)
             page.wait_for_timeout(2500)
             expect(mine).to_have_count(1)
-            print("K ok: with nothing waiting, a request shows as sent and stays unresolved")
+            assert len(sb.entries(SLUG)) == before, "go deeper was sent twice"
+            print("K ok: with nothing waiting, a request shows as sent and stays unresolved; go deeper can't be sent again meanwhile")
 
-            # --- L: Finish
+            # --- L: request list layout, and a second tab
+            for row in page.locator(".atlas-request[data-state=answered]").all():
+                label = row.locator(".atlas-request-state").bounding_box()
+                text = row.locator(":scope > span").nth(1).bounding_box()
+                assert label["x"] + label["width"] < text["x"], "a request's label runs into its text"
+            other = profile.new_page()  # same browser profile, so the same storage
+            other.goto(url + "#node=r.4")
+            expect(other.locator("#atlas-title")).to_have_text("Changing history", timeout=5000)
+            page.select_option("#atlas-compose-type", "question")
+            page.fill("#atlas-compose-text", "a" * 400)  # one long word
+            page.click("#atlas-compose-add")
+            assert page.evaluate("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), \
+                "a long request widens the page"
+            expect(other.locator(".atlas-request[data-state=draft]")).to_have_count(1)  # no reload in the other tab
+            page.click(".atlas-send")
+            expect(other.locator(".atlas-request[data-state=draft]")).to_have_count(0)
+            other.close()
+            print("L ok: labels clear their text; a long request wraps; a second tab follows drafts without a reload")
+
+            # --- M: Finish
             wait = sb.atlas_start("wait", SLUG, "--idle", "120")
             page.wait_for_timeout(800)
             assert wait.poll() is not None, "a wait started with open requests must exit at once"
@@ -317,7 +367,7 @@ def main():
         assert checked["rev"] == 1, checked
         if checked["chrome"]:  # without Chrome, check lists what readers' loads reported, the failed diagram of I included
             assert checked["errors"] == [], checked
-        print("L ok: Finish ended the wait once; the page is at revision 1 and html-channel's check reports no errors")
+        print("M ok: Finish ended the wait once; the page is at revision 1 and html-channel's check reports no errors")
     finally:
         sb.close()
 

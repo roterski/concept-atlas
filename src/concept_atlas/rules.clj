@@ -53,6 +53,27 @@
   [body]
   (for [[re what] unsafe-patterns :when (re-find re (str body))] what))
 
+(def ^:private viz-block-re
+  #"(?is)<(pre|span)\b[^>]*\bdata-viz\s*=\s*[\"']?([a-z-]+)[\"']?[^>]*>(.*?)</\1\s*>")
+
+(defn viz-markup
+  "[lib text] for each data-viz block in `body` whose source holds something an
+  HTML parser reads as a tag: `<` before a letter, `/`, `!` or `?`, such as
+  `<br/>` in a Mermaid label or `a<b` in TeX. The page takes it as markup, so
+  the block renders without it, and nothing says so."
+  [body]
+  (for [[_ _ lib src] (re-seq viz-block-re (str body))
+        :let [tag (re-find #"<[A-Za-z/!?][^\s>]*>?" src)]
+        :when tag]
+    [lib tag]))
+
+(defn- viz-markup-findings [what body]
+  (for [[lib tag] (viz-markup body)]
+    {:level :refuse
+     :text (str what "'s " lib " block holds " tag ", which the page reads as a tag and drops; write it as "
+                (str/replace tag "<" "&lt;")
+                (when (= "mermaid" lib) ", or put the diagram in a markdown body's ```mermaid fence"))}))
+
 (defn mermaid-source
   "The first Mermaid block in `body`: a <pre data-viz=\"mermaid\"> or a ```mermaid fence. nil when none."
   [body]
@@ -83,6 +104,7 @@
                 (refuse (str kind " has format " (pr-str format) "; it must be html or markdown")))
               (when (blank? body) (refuse (str kind " has no body")))]
              (for [what (unsafe-content body)] (refuse (str kind " contains " what)))
+             (viz-markup-findings kind body)
              [(words-finding kind body)
               (when (and (= "diagram" kind) (not (blank? body)))
                 (let [src (mermaid-source body)
@@ -121,7 +143,8 @@
                    finding (concat [(when (blank? q) (refuse "a Q&A entry has no question"))
                                     (when (blank? a) (refuse "a Q&A entry has no answer"))
                                     (when-not (formats format) (refuse "a Q&A entry's format must be html or markdown"))]
-                                   (for [what (unsafe-content a)] (refuse (str "a Q&A answer contains " what))))]
+                                   (for [what (unsafe-content a)] (refuse (str "a Q&A answer contains " what)))
+                                   (viz-markup-findings "a Q&A answer" a))]
                finding)))))
 
 (defn parent-id
@@ -138,6 +161,8 @@
      (remove nil?
              [(when-not (every? #(contains? atlas %) ["concept" "audience" "goal" "version" "status" "root" "glossary" "nodes" "resolved"])
                 (top "a top-level field is missing: concept, audience, goal, version, status, root, glossary, nodes and resolved are required"))
+              (when-not (every? #(string? (get atlas %)) ["concept" "audience" "goal"])
+                (top "concept, audience and goal must be text"))
               (when-not (integer? version) (top "version must be an integer"))
               (when-not (map-statuses status) (top (str "status is " (pr-str status) "; it must be filling or ready")))
               (when-not (map? glossary) (top "glossary must be an object"))

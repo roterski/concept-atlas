@@ -1,6 +1,7 @@
 (ns concept-atlas.map-file-test
   (:require [babashka.fs :as fs]
             [cheshire.core :as json]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [concept-atlas.map-file :as map-file]
             [concept-atlas.patch :as patch]
@@ -44,3 +45,15 @@
 
 (deftest a-missing-map-is-a-caller-error
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no map at" (map-file/read-atlas (temp-root)))))
+
+(deftest a-map-file-that-isnt-a-map-is-named-in-one-line
+  (let [dir (new-map! (temp-root) "m")
+        f (str (map-file/file dir))]
+    (doseq [[content expected] [["{\"version\": 3, \"nod" "is not valid JSON"]
+                                ["[]" "is not a concept-atlas map"]
+                                ["{\"version\": \"7\", \"nodes\": {}, \"resolved\": {}}" "is not a concept-atlas map"]]]
+      (spit f content)
+      (let [e (try (map-file/read-atlas dir) nil (catch clojure.lang.ExceptionInfo e e))]
+        (is (some? e) content)
+        (is (re-find (re-pattern (str "^" (java.util.regex.Pattern/quote f) " " expected)) (str (ex-message e))) content)
+        (is (not (str/includes? (str (ex-message e)) "\n")) "one line")))))

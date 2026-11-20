@@ -81,7 +81,8 @@ The patch operations, the content rules and the request types are described in [
 
 ## What is checked, and what isn't
 
-`apply` refuses a gist over 15 words, a seventh child, an unknown kind or format, and a body with a script, an event handler, an iframe or anything loaded from another host. The viewer sanitizes every body again before showing it.
+`apply` refuses a gist over 15 words, a seventh child, an unknown kind or format, a body with a script, an event handler, an iframe or anything loaded from another host, and a `<` inside a diagram or formula block that the page would read as a tag (write `&lt;`).
+The viewer sanitizes every body again before showing it, keeps each body in a box it can't cover the page from, and its content policy lets the page load nothing from other hosts but the pinned CDN.
 It warns about a sixth child, a body far from its advised length, and a diagram without a Mermaid diagram type.
 
 Nothing checks that a map is a good decomposition or that it is right. ATLAS.md gives the agent a checklist for the first; the second is the agent's job and yours.

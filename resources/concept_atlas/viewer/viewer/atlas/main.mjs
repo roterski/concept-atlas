@@ -109,7 +109,7 @@ return squint_core._EQ_(kind, _PERCENT_1);
 
 }), view.ready_kinds(focused_node())))) {
 return set_format_BANG_(kind)} else {
-if (squint_core.truth_(view.requested_QMARK_(squint_core.get(squint_core.deref(state), "atlas"), squint_core.get(squint_core.deref(state), "focus"), kind))) {
+if (squint_core.truth_(requests.awaiting_QMARK_(squint_core.get(squint_core.deref(state), "atlas"), "rerepresent", squint_core.get(squint_core.deref(state), "focus"), kind))) {
 return null} else {
 if ("else") {
 requests.send_now_BANG_(({"type": "rerepresent", "node": squint_core.get(squint_core.deref(state), "focus"), "kind": kind}));
@@ -160,7 +160,13 @@ return render_BANG_();
 };
 
 }), "expand!": (function () {
-requests.send_now_BANG_(({"type": "expand", "node": squint_core.get(squint_core.deref(state), "focus")}));
+const map___1_3 = squint_core.deref(state);
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const atlas_5 = squint_core.get(map___1_4, "atlas");
+const focus_6 = squint_core.get(map___1_4, "focus");
+if (squint_core.truth_(requests.awaiting_QMARK_(atlas_5, "expand", focus_6, null))) {
+} else {
+requests.send_now_BANG_(({"type": "expand", "node": focus_6}))};
 return render_BANG_();
 
 }), "go-link!": (function (id) {
@@ -320,7 +326,7 @@ break;
 default:
 if (squint_core.truth_(squint_core.re_matches(/[1-7]/, k_9))) {
 return function () {
-return pick_kind_BANG_(squint_core.get(view.kinds, (squint_core.parse_long(k_9) - 1)));
+return set_format_BANG_(squint_core.get(view.kinds, (squint_core.parse_long(k_9) - 1)));
 
 };
 }};
@@ -385,6 +391,12 @@ var start_BANG_ = async function () {
 view.mount_BANG_(actions);
 restore_view_BANG_();
 document.addEventListener("keydown", on_key);
+window.addEventListener("storage", (function (e) {
+if (squint_core.truth_(st.own_key_QMARK_(e.key))) {
+return render_BANG_();
+};
+
+}));
 window.addEventListener("hashchange", (function (_) {
 restore_view_BANG_();
 const id_1 = squint_core.get(st.read_hash(), "node");

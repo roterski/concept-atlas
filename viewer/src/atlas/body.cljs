@@ -108,9 +108,11 @@
   "Fills `container` with the body `text` in `format` (\"html\" or \"markdown\").
   `source` names the body in error reports, such as \"r.2#diagram\"."
   [container format text source]
+  ;; atlas.css contains this box: nothing inside it, fixed-position or not, can cover the viewer
+  (.add (.-classList container) "atlas-agent-content")
   (let [clean (some-> (markup format text) sanitize)]
     (if (nil? clean)
-      (do (set! (.-className container) (str (.-className container) " atlas-plain"))
+      (do (.add (.-classList container) "atlas-plain")
           (set! (.-textContent container) text))
       (do (set! (.-innerHTML container) clean)
           (fences->blocks! container)

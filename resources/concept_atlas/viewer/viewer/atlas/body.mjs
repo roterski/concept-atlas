@@ -158,6 +158,7 @@ return null;
 
 };
 var render_BANG_ = function (container, format, text, source) {
+container.classList.add("atlas-agent-content");
 const clean_1 = (() => {
 const G__2_2 = markup(format, text);
 if ((G__2_2 == null)) {
@@ -166,7 +167,7 @@ return sanitize(G__2_2)};
 
 })();
 if ((clean_1 == null)) {
-container.className = `${container.className??''}${" atlas-plain"}`;
+container.classList.add("atlas-plain");
 return container.textContent = text;
 } else {
 container.innerHTML = clean_1;

@@ -67,6 +67,8 @@
   (node! atlas id "id")
   (when (rules/blank? summary) (fail "fill needs a summary"))
   (when-not (and (map? representations) (seq representations)) (fail "fill needs at least one representation"))
+  (when-not (every? map? (vals representations))
+    (fail "each representation must be an object with format and body, as in {\"analogy\": {\"format\": \"html\", \"body\": \"…\"}}"))
   [(-> atlas
        (assoc-in ["nodes" id "summary"] summary)
        (update-in ["nodes" id "representations"] merge (update-vals representations ready)))
@@ -147,11 +149,20 @@
                       (catch clojure.lang.ExceptionInfo e
                         (if (::problem (ex-data e))
                           (update acc :problems conj {"op" i "text" (ex-message e)})
-                          (throw e)))))
+                          (throw e)))
+                      ;; a field of a shape no check above foresaw: still a problem on this
+                      ;; operation, never a crash, so the agent learns which one to fix
+                      (catch Exception e
+                        (update acc :problems conj
+                                {"op" i "text" (str "a field has the wrong shape (" (or (ex-message e) (.getSimpleName (class e)))
+                                                    "); compare the operation with ATLAS.md")}))))
                   {:result atlas :problems [] :touched {}}
                   (map-indexed vector ops))
           findings (for [[id i] (sort-by val touched)
-                         finding (rules/node-findings result id)]
+                         finding (try (doall (rules/node-findings result id))
+                                      (catch Exception e
+                                        [{:level :refuse :text (str "couldn't be checked: a field has the wrong shape ("
+                                                                    (ex-message e) ")")}]))]
                      (assoc finding :op i :node id))
           report (fn [level] (vec (for [f findings :when (= level (:level f))]
                                     {"op" (:op f) "text" (str (:node f) ": " (:text f))})))

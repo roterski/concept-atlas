@@ -117,3 +117,37 @@
                        "not a Mermaid diagram keyword"))
     (is (empty? (warnings small-atlas [{"op" "setRep" "id" "r.1" "kind" "diagram"
                                         "rep" {"format" "markdown" "body" "```mermaid\nflowchart TD\n  A --> B\n```"}}])))))
+
+(deftest markup-inside-a-viz-block-is-refused
+  (testing "HTML would read these as tags and drop them, so the diagram or formula silently loses text"
+    (doseq [[body tag] [["<pre data-viz=\"mermaid\">flowchart TD\n  A[\"one<br/>two\"] --> B</pre>" "<br/>"]
+                        ["<pre data-viz=\"mermaid\">flowchart TD\n  A[\"List<String>\"] --> B</pre>" "<String>"]
+                        ["<pre data-viz=\"mermaid\">classDiagram\n  class Shape{\n    <<interface>>\n  }</pre>" "<interface>"]
+                        ["<p>x</p><pre data-viz=\"katex\">a<b</pre>" "<b"]
+                        ["<span data-viz=\"katex\">x<y</span>" "<y"]]]
+      (is (refused-with? small-atlas [{"op" "setRep" "id" "r.1" "kind" "diagram" "rep" (html body)}]
+                         (str "holds " tag ", which the page reads as a tag"))
+          body)))
+  (testing "the same written so the page keeps it, and markup outside the block, are fine"
+    (doseq [body ["<pre data-viz=\"mermaid\">flowchart TD\n  A[\"one&lt;br/&gt;two\"] --> B</pre>"
+                  "<pre data-viz=\"mermaid\">flowchart LR\n  A <--> B\n  B <-- C</pre>"
+                  "<p>See <em>below</em>.</p><pre data-viz=\"katex\">a &lt; b \\le c</pre>"]]
+      (is (empty? (problems small-atlas [{"op" "setRep" "id" "r.1" "kind" "diagram" "rep" (html body)}])) body))
+    (is (empty? (problems small-atlas [{"op" "setRep" "id" "r.1" "kind" "diagram"
+                                        "rep" {"format" "markdown" "body" "```mermaid\nflowchart TD\n  A[\"one<br/>two\"] --> B\n```"}}]))
+        "a Markdown fence keeps its text as it is"))
+  (testing "a Q&A answer is checked the same way"
+    (is (refused-with? small-atlas [{"op" "addQA" "id" "r.1" "q" "Q?" "format" "html"
+                                     "a" "<pre data-viz=\"mermaid\">flowchart TD\n  A[\"x<br>y\"] --> B</pre>"}]
+                       "a Q&A answer's mermaid block holds <br>"))))
+
+(deftest a-field-of-the-wrong-shape-is-a-problem-not-a-crash
+  (testing "a representation that is a string"
+    (is (= [{"op" 1 "text" (str "each representation must be an object with format and body, "
+                                "as in {\"analogy\": {\"format\": \"html\", \"body\": \"…\"}}")}]
+           (problems small-atlas [(node-op "r.3")
+                                  {"op" "fill" "id" "r.1" "summary" summary "representations" {"analogy" "just text"}}]))))
+  (testing "a shape no specific check foresaw is still reported on its operation"
+    (let [ps (problems small-atlas [(node-op "r.3") (node-op "r.4" :representations "not an object")])]
+      (is (= [1] (map #(get % "op") ps)))
+      (is (str/includes? (get (first ps) "text") "a field has the wrong shape")))))
