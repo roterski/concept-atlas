@@ -2,7 +2,7 @@
  :min-bb-version "1.13.220"
  ;; html-channel is used as a library, by concept-atlas.channel alone.
  ;; The sha is html-channel 1.2.0, the same as in ci.yml; its store and registry are not a documented interface.
- :deps {io.github.roterski/html-channel {:git/sha "0428004f4cd5e4c16835b5b0d3c1ccedfcf6e1ad"}}
+ :deps {io.github.roterski/html-channel {:git/sha "47197622f715ee0ad91dc6f9e26acb810bed78c2"}}
  :bbin/bin {concept-atlas {:main-opts ["-m" "concept-atlas.cli"]}}
 
  :tasks

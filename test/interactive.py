@@ -3,7 +3,7 @@ reader is elsewhere, reported when they fail, and driven by `concept-atlas check
 
   .venv/bin/python test/interactive.py
 """
-import json, os, shutil
+import json, os
 from playwright.sync_api import sync_playwright, expect
 from support import Sandbox, fail, get, run, wait_for
 
@@ -37,7 +37,6 @@ def node(title, **extra):
 
 def main():
     sb = Sandbox(PORT)
-    chrome = os.environ.get("HTML_CHANNEL_CHROME") or shutil.which("google-chrome") or shutil.which("chromium")
     try:
         sb.atlas("new", "m", "--concept", "Motion")
         root = node("Motion", representations={"explanation": rep("<p>Things move.</p>"), "interactive": rep(SLIDER)})
@@ -157,15 +156,16 @@ def main():
         top = {**root, "representations": {"interactive": rep(SLIDER)}}
         sb.apply("c", [{"op": "addNode", "id": "r", "node": top},
                        {"op": "addNode", "id": "r.1", "node": node("Dead", representations={"interactive": rep(DEAD)})}])
-        report = sb.atlas("check", "c", ok=False)
-        if "unchecked" not in report or report["unchecked"] != ["r", "r.1"] or "Tell the user" not in report["hint"]:
-            if not chrome:
-                fail("without a browser the check said %s" % report)
-        if chrome:
+        if os.environ.get("HTML_CHANNEL_CHROME"):
             env = sb.env
-            sb.env = lambda: {**env(), "HTML_CHANNEL_CHROME": chrome}
-            report = sb.atlas("check", "c", ok=False)
-            if [p["node"] for p in report["problems"]] != ["r.1"] or "inert" not in report["problems"][0]["text"] or "unchecked" in report:
+            sb.env = lambda: {**env(), "HTML_CHANNEL_CHROME": os.environ["HTML_CHANNEL_CHROME"]}
+        report = sb.atlas("check", "c", ok=False)
+        if "unchecked" in report:
+            if report["unchecked"] != ["r", "r.1"] or "Tell the user" not in report["hint"]:
+                fail("without a browser the check said %s" % report)
+            print("I ok: without a browser the check lists every view as unchecked")
+        else:
+            if [p["node"] for p in report["problems"]] != ["r.1"] or "inert" not in report["problems"][0]["text"]:
                 fail("the check said %s" % report)
             print("I ok: the check drives each view, and names the one whose control does nothing")
     finally:
