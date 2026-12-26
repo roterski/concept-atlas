@@ -122,6 +122,12 @@
           (when kind (swap! state assoc :format kind))
           (focus! id true)
           (when kind (st/write-hash!) (render!)))
+   ;; in full, because the gist and summary levels hide the interactive
+   :open-interactive! (fn [id]
+                        (swap! state assoc :format "interactive" :detail "full")
+                        (focus! id true)
+                        (st/write-hash!)
+                        (render!))
    :go-link! (fn [id] (focus! id true))
    :set-format! set-format!
    :set-detail! set-detail!

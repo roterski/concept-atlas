@@ -109,6 +109,24 @@
              (vector (el "button.atlas-crumb" {:type "button" :onclick #(go! id) :title (:gist n)} (:title n))
                    (el "span.atlas-crumb-sep" {:aria-hidden "true"} "›"))))))
 
+(defn- draw-things-to-try!
+  "On the root, the map's opening screen, links every interactive in the map in
+  reading order: most sit levels down, where nothing else shows they exist."
+  [atlas focus {:keys [open-interactive!]}]
+  (let [ids (when (= focus (:root atlas))
+              (filterv #(some (fn [k] (= "interactive" k)) (ready-kinds (tree/node atlas %)))
+                       (tree/reading-order atlas)))]
+    (fill! "atlas-things-to-try"
+           (when (seq ids)
+             (vector (el "h3" {:id "atlas-things-to-try-title"} "Things to try")
+                     (el "ul" {:aria-labelledby "atlas-things-to-try-title"}
+                         (for [id ids
+                               :let [n (tree/node atlas id)]]
+                           (el "li" {}
+                               (el "button" {:type "button" :onclick #(open-interactive! id)
+                                             :data-node id :title (:gist n)}
+                                   (:title n))))))))))
+
 (defn- chips [atlas focus n {:keys [set-format! set-detail! request-kind!]}]
   (let [ready (ready-kinds n)
         shown (shown-kind n)]
@@ -296,6 +314,7 @@
               (el "p" {:id "atlas-empty" :hidden true} "The map is being drawn. Its outline appears here in a moment.")
               (el "div" {:id "atlas-map" :hidden true}
                   (el "nav" {:id "atlas-crumbs" :aria-label "Path from the whole"})
+                  (el "section" {:id "atlas-things-to-try"})
                   (el "div.atlas-stage" {}
                       (el "aside" {:id "atlas-prev"})
                       (el "main" {:id "atlas-focus"}
@@ -333,6 +352,7 @@
     (when atlas (draw-head! atlas actions))
     (when drawn?
       (draw-crumbs! atlas focus actions)
+      (draw-things-to-try! atlas focus actions)
       (draw-focus! atlas focus actions)
       (draw-neighbours! atlas focus actions)
       (draw-settings! actions)

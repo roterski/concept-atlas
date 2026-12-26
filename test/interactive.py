@@ -103,6 +103,19 @@ def main():
             sb.apply("m", [{"op": "resolve", "request": r["id"], "by": [], "note": "seen"} for r in sent])
             print("C2 ok: a question takes the interactive's settings along, unless the reader leaves them out")
 
+            page.evaluate("location.hash = '#node=r&format=explanation&detail=gist'")
+            things = page.locator("#atlas-things-to-try button")
+            expect(things).to_have_text(["Motion", "Part 1", "Part 2", "Part 3", "Noisy"])  # not Plain
+            things.nth(2).click()
+            expect(page.locator("#atlas-title")).to_have_text("Part 2")
+            expect(shown().locator("#o")).to_have_text("v4")   # shown in full, though the reader was at gist
+            expect(things).to_have_count(0)                    # only on the opening screen
+            page.keyboard.press("Backspace")
+            expect(page.locator("#atlas-title")).to_have_text("Motion")
+            things.first.click()                               # the root's own interactive
+            expect(shown().locator("#o")).to_have_text("v5")
+            print("C3 ok: the opening screen links every interactive, and opens it in full")
+
             page.evaluate("location.hash = '#node=r.4&format=interactive&detail=full'")
             shown().locator("#x").fill("5")
             expect(shown().locator("#o")).to_have_text("5")

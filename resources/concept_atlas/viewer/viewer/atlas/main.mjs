@@ -160,7 +160,13 @@ return render_BANG_();
 };
 
 };
-var actions = ({"request-kind!": pick_kind_BANG_, "set-format!": set_format_BANG_, "compose!": compose_BANG_, "go!": (function (id, kind) {
+var actions = ({"request-kind!": pick_kind_BANG_, "open-interactive!": (function (id) {
+squint_core.swap_BANG_(state, squint_core.assoc, "format", "interactive", "detail", "full");
+focus_BANG_(id, true);
+st.write_hash_BANG_();
+return render_BANG_();
+
+}), "set-format!": set_format_BANG_, "compose!": compose_BANG_, "go!": (function (id, kind) {
 if (squint_core.truth_(kind)) {
 squint_core.swap_BANG_(state, squint_core.assoc, "format", kind)};
 focus_BANG_(id, true);

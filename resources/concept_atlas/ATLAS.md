@@ -100,6 +100,7 @@ Before writing one, read html-channel's guide, `/_kit/EXPLORABLE.md` on its serv
 - Libraries load only from `https://cdn.jsdelivr.net` at an exact version. The view can load, connect to and save nothing else.
 - Every control's value is kept when the reader leaves the node. For anything else they change, call `htmlChannel.saveState(value)` and listen for `hc-restore` on `document`.
 - Put sources, and links to other sites, in the node's other views: a frame can't open them.
+- The map's opening screen lists every interactive under "Things to try", by its node's title: make that title say what the reader will find there.
 - Say in the `explanation` what the interactive view is for, since that is what the reader opens first.
 
 When a map has interactive views, run `concept-atlas check <slug>` before you say it is ready.
