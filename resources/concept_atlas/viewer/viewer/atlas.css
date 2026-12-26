@@ -35,6 +35,8 @@ body { max-width: 76rem; }
    stacking context its z-index can't leave, so it can never cover the viewer's controls */
 .atlas-agent-content { contain: layout paint; overflow-x: auto; }
 .atlas-rep.atlas-plain, .atlas-plain { white-space: pre-wrap; }
+.atlas-frame iframe { display: block; width: 100%; border: 0; height: 12rem; }
+.atlas-frame[hidden] { display: none; }
 .atlas-qa { margin-top: 1rem; }
 .atlas-qa h3, #atlas-children h3, #atlas-requests h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 #atlas-focus-foot { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
@@ -71,5 +73,6 @@ body { max-width: 76rem; }
 @media (max-width: 52rem) {
   .atlas-stage { grid-template-columns: 1fr; }
   #atlas-focus { order: -1; }
-  .atlas-composer { grid-template-columns: 1fr; }
+  .atlas-composer { grid-template-columns: minmax(0, 1fr); }
+  .atlas-composer select { width: 100%; min-width: 0; }
 }

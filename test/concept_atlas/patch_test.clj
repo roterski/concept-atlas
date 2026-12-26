@@ -2,6 +2,7 @@
   (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [concept-atlas.patch :as patch]
+            [concept-atlas.rules :as rules]
             [concept-atlas.test-support :refer [applied ctx node-op small-atlas]]))
 
 (defn- problems [atlas ops] (:problems (patch/apply-ops atlas ops ctx)))
@@ -151,3 +152,27 @@
     (let [ps (problems small-atlas [(node-op "r.3") (node-op "r.4" :representations "not an object")])]
       (is (= [1] (map #(get % "op") ps)))
       (is (str/includes? (get (first ps) "text") "a field has the wrong shape")))))
+
+(defn- interactive [body] [{"op" "setRep" "id" "r.1" "kind" "interactive" "rep" (html body)}])
+
+(deftest an-interactive-view-may-hold-a-script-and-loads-only-pinned-libraries
+  (let [ok #(empty? (problems small-atlas (interactive (str "<div data-instrument=\"a\"></div>" %))))
+        refused? #(refused-with? small-atlas (interactive (str "<div data-instrument=\"a\"></div>" %1)) %2)]
+    (is (ok "<style>p{}</style><script>document.body.onclick = () => 1</script>"))
+    (is (ok "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg><p>See http://example.com</p>") "naming a URL doesn't load it")
+    (is (ok "<script src=\"https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js\"></script>"))
+    (is (ok "<script type=module>import * as T from 'https://cdn.jsdelivr.net/npm/@scope/x@1.2.3/+esm'</script>"))
+    (testing "another host, or no exact version, is refused by name"
+      (is (refused? "<script src=\"https://unpkg.com/d3@7.9.0\"></script>" "https://unpkg.com/d3@7.9.0"))
+      (is (refused? "<script src=\"https://cdn.jsdelivr.net/npm/d3@7\"></script>" "exact version"))
+      (is (refused? "<script src=\"https://cdn.jsdelivr.net/npm/d3@7.9.0@evil/../../x\"></script>x<script>fetch('//evil.example/a')</script>" "//evil.example/a"))
+      (is (refused? "<script type=module>import('https://esm.sh/three')</script>" "https://esm.sh/three")))
+    (testing "what a frame can't do is refused with a reason"
+      (is (refused? "<iframe src=\"x\"></iframe>" "an <iframe>"))
+      (is (refused? "<a href=\"https://example.com\">x</a>" "a link to another site"))
+      (is (refused? "<script>localStorage.x = 1</script>" "saveState"))
+      (is (refused? "<!doctype html><body>x</body>" "a whole document")))
+    (is (refused-with? small-atlas (interactive "<p>nothing to drive</p>") "marks nothing as an instrument"))
+    (testing "every other kind still refuses a script"
+      (doseq [kind (disj rules/kinds "interactive")]
+        (is (refused-with? small-atlas [{"op" "setRep" "id" "r.1" "kind" kind "rep" (html "<script>1</script>")}] "a <script>") kind)))))

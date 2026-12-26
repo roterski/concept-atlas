@@ -5,14 +5,16 @@
   (`render!`). Two things are never redrawn while they are in use, so a map
   update arriving mid-read or mid-sentence costs the reader nothing:
   - the focused node's body, unless that node or the chosen view changed;
-  - the composer the reader types into."
+  - the composer the reader types into.
+  Interactive views aren't redrawn at all: atlas.frames shows and hides them."
   (:require [atlas.body :as body]
+            [atlas.frames :as frames]
             [atlas.requests :as requests]
             [atlas.state :as st :refer [state]]
             [atlas.tree :as tree]))
 
-;; the order kinds are offered in; keys 1–7 pick by position
-(def kinds ["explanation" "analogy" "diagram" "example" "formal" "contrast" "check"])
+;; the order kinds are offered in; keys 1–8 pick by position
+(def kinds ["explanation" "analogy" "diagram" "example" "formal" "contrast" "check" "interactive"])
 
 (def request-labels {"expand" "Go deeper" "rerepresent" "Explain differently" "question" "Question"
                      "flag" "Flag" "comment" "Note to self"})
@@ -131,6 +133,7 @@
   node's change stamp."
   [focus n]
   (let [holder (region "atlas-body")
+        answers (region "atlas-answers")
         kind (shown-kind n)
         detail (:detail @state)
         ;; the chosen format too: when the node lacks it, the shown kind stays put but the note changes
@@ -147,19 +150,28 @@
                       ". Ask for it with the dashed button above."))
                 (when-not (tree/filled? n)
                   (el "p.atlas-note" {} "Only the gist exists so far. Ask to go deeper, and the rest is written."))))
-      (when (and kind (= "full" detail))
+      (when (and kind (not= "interactive" kind) (= "full" detail))
         (let [rep (get (:representations n) kind)
               box (el "div.atlas-rep" {:data-kind kind})]
           (.append holder box)
           (body/render! box (:format rep) (:body rep) (str focus "#" kind))))
+      (.replaceChildren answers)
       (when (and (= "full" detail) (seq (:qa n)))
-        (.append holder
+        (.append answers
                  (el "div.atlas-qa" {}
                      (el "h3" {} "Questions answered here")
                      (for [[i qa] (map-indexed vector (:qa n))]
                        (let [answer (el "div" {})]
                          (body/render! answer (:format qa) (:a qa) (str focus "#qa" i))
                          (el "details" {} (el "summary" {} (:q qa)) answer)))))))))
+
+(defn- draw-frames!
+  "Shows the focused node's interactive view when it is the kind shown in full; hides it otherwise."
+  [focus n]
+  (let [file (get-in n [:representations :interactive :file])]
+    (if (and file (= "interactive" (shown-kind n)) (= "full" (:detail @state)))
+      (frames/show! (region "atlas-frames") focus file (:title n))
+      (frames/hide-all!))))
 
 (defn- draw-focus! [atlas focus {:keys [expand! go-link!] :as actions}]
   (let [n (tree/node atlas focus)]
@@ -170,6 +182,7 @@
            (el "p.atlas-gist" {} (:gist n))
            (chips atlas focus n actions))
     (draw-body! focus n)
+    (draw-frames! focus n)
     (fill! "atlas-focus-foot"
            (when (seq (:links n))
              (el "p.atlas-links" {} "See also: "
@@ -271,6 +284,8 @@
                       (el "main" {:id "atlas-focus"}
                           (el "div" {:id "atlas-focus-head"})
                           (el "div" {:id "atlas-body"})
+                          (el "div" {:id "atlas-frames"})
+                          (el "div" {:id "atlas-answers"})
                           (el "div" {:id "atlas-focus-foot"}))
                       (el "aside" {:id "atlas-next"}))
                   (el "section" {:id "atlas-children"})
@@ -286,7 +301,7 @@
                       (el "div" {:id "atlas-drafts"})
                       (el "div" {:id "atlas-sent"}))
                   (el "p.atlas-keys" {}
-                      "Keys: arrows or h j k l move · n p read on and back · 1–7 or f format · + − detail · o overview · backspace back"))
+                      "Keys: arrows or h j k l move · n p read on and back · 1–8 or f format · + − detail · o overview · backspace back"))
               (el "div" {:id "atlas-overview" :hidden true})))))
 
 (defn render!

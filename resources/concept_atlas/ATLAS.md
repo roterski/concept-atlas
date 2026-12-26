@@ -71,6 +71,8 @@ Give every fill agent this brief, with the output of `concept-atlas open <slug>`
 > Lengths: explanation 120–180 words, analogy 60–100.
 > Write the patch as a JSON file, then run `concept-atlas apply <slug> <file>`. If it is refused, fix what it names and apply again.
 
+An `interactive` view follows other rules: see Interactive views.
+
 Markdown (`"format": "markdown"`) is also valid, with ```` ```mermaid ```` and ```` ```math ```` fences.
 
 ```json
@@ -83,6 +85,28 @@ Markdown (`"format": "markdown"`) is also valid, with ```` ```mermaid ```` and `
 
 When every fill has landed, apply `[{"op": "setStatus", "status": "ready"}]`.
 Requests the reader made meanwhile were queued; the running wait now reports them.
+
+## Interactive views
+
+A node can hold an `interactive` view: something the reader drives, in a frame inside the node.
+Give one to a node when its goal needs doing rather than reading: predicting, attempting, building, breaking, comparing or exploring.
+Most nodes need none.
+
+Before writing one, read html-channel's guide, `/_kit/EXPLORABLE.md` on its server or `EXPLORABLE.md` next to its CONVENTION.md, and the patterns there that the goal calls for.
+
+- The body is what goes inside `<body>`: markup, `<style>` and `<script>`. Here scripts are allowed, and the format is always `html`.
+- Mark what the reader drives with `data-instrument="NAME"`. The kit's scrubs, state links, timelines, statecharts and `data-viz` blocks work.
+- Libraries load only from `https://cdn.jsdelivr.net` at an exact version. The view can load, connect to and save nothing else.
+- Every control's value is kept when the reader leaves the node. For anything else they change, call `htmlChannel.saveState(value)` and listen for `hc-restore` on `document`.
+- Put sources, and links to other sites, in the node's other views: a frame can't open them.
+- Say in the `explanation` what the interactive view is for, since that is what the reader opens first.
+
+When a map has interactive views, run `concept-atlas check <slug>` before you say it is ready.
+It opens each in a browser and moves every control; `inert` means a control changed nothing. Fix what it names with `setRep`.
+When it lists views as `unchecked`, there was no browser: tell the user that nobody tried those.
+
+`interactiveErrors` in what `wait` and `pending` print are failures the reader ran into. Fix the view, whatever else was asked.
+`apply` refuses an interactive view in a map whose viewer is older, and names the command that upgrades it.
 
 ## Requests
 
@@ -102,7 +126,7 @@ The glossary is at the top level. That is all you need; don't read `map.json`.
 | type | The reader wants | Answer with |
 | --- | --- | --- |
 | `expand` | More depth here | `fill` the node if it has no summary; else `fill` its children, or `addNode` a new level and fill it |
-| `rerepresent` | Another view of the node, of kind `kind`; `text` may say how | `setRep` for that kind |
+| `rerepresent` | Another view of the node, of kind `kind`; `text` may say how | `setRep` for that kind. For an existing `interactive`, the context names its `file` in the map's directory: read it, never edit it |
 | `question` | An answer | `addQA` on the node when short; `addNode` plus `fill` when the answer is a topic of its own |
 | `flag` | Something is wrong or confusing | `revise` the node with a `note` saying what changed, or `setRep` the body at fault |
 
@@ -131,7 +155,7 @@ A request you leave unresolved is reported again by the next wait.
 | `setGlossary` | `glossary` {term: definition}; merged into the existing one |
 | `resolve` | `request`, `by`, `note`? |
 
-Kinds: `explanation`, `analogy`, `diagram`, `example`, `check`, `formal`, `contrast`.
+Kinds: `explanation`, `analogy`, `diagram`, `example`, `check`, `formal`, `contrast`, `interactive`.
 
 A patch is all or nothing. When `apply` exits 1, nothing changed: its `problems` name each operation by position, and you fix those and apply again.
 `warnings` don't stop a patch; fix them when they point at a real fault.

@@ -4,7 +4,8 @@
 
   The page never changes; the map does. A newer map.json is merged in place,
   and the reader's position, format, detail level and unsent words stay put."
-  (:require [atlas.requests :as requests]
+  (:require [atlas.frames :as frames]
+            [atlas.requests :as requests]
             [atlas.state :as st :refer [state]]
             [atlas.tree :as tree]
             [atlas.view :as view]))
@@ -157,7 +158,7 @@
                  "Escape" #(when (:overview @state) ((:toggle-overview! actions)))
                  ;; a number key chooses the format to read. It never sends a request: asking for a
                  ;; missing format takes a click on its dashed button
-                 (when (re-matches #"[1-7]" k) #(set-format! (get view/kinds (dec (parse-long k))))))]
+                 (when (re-matches #"[1-8]" k) #(set-format! (get view/kinds (dec (parse-long k))))))]
       (when move
         (.preventDefault e)
         (move)))))
@@ -177,16 +178,26 @@
       (st/write-hash!))
     (render!)))
 
+(defn- newer? [{:keys [version]}]
+  (let [shown (:atlas @state)]
+    (or (nil? shown) (> version (:version shown)))))
+
+(defn- ^:async fetched
+  "The JSON in `file` next to the page, or nil when there is none."
+  [file]
+  (let [r (js-await (js/fetch file {:cache "no-store"}))]
+    (when (.-ok r) (js-await (.json r)))))
+
 (defn ^:async poll!
-  "Fetches map.json and adopts it when its version is newer than the one shown."
+  "Adopts map.json when it is newer than the map shown. version.json, a few
+  bytes written after the map, says whether to fetch it at all; a map without
+  that file was last changed by an older concept-atlas, and is fetched every time."
   []
   (try
-    (let [r (js-await (js/fetch "map.json" {:cache "no-store"}))]
-      (when (.-ok r)
-        (let [atlas (js-await (.json r))
-              shown (:atlas @state)]
-          (when (or (nil? shown) (> (:version atlas) (:version shown)))
-            (adopt! atlas)))))
+    (let [latest (when (:atlas @state) (js-await (fetched "version.json")))]
+      (when (or (nil? latest) (newer? latest))
+        (let [atlas (js-await (fetched "map.json"))]
+          (when (and atlas (newer? atlas)) (adopt! atlas)))))
     (catch :default _ nil)))
 
 (defn- restore-view!
@@ -198,6 +209,7 @@
 
 (defn ^:async start! []
   (view/mount! actions)
+  (frames/listen!)
   (restore-view!)
   (.addEventListener js/document "keydown" on-key)
   ;; another tab of this map changed its drafts or what was seen: show the same

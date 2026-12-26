@@ -1,4 +1,6 @@
 import * as squint_core from '../squint-core.js';
+import * as frames from './frames.mjs';
+import * as atlas_DOT_frames from './frames.mjs';
 import * as requests from './requests.mjs';
 import * as atlas_DOT_requests from './requests.mjs';
 import * as st from './state.mjs';
@@ -133,8 +135,8 @@ const kind_2 = document.getElementById("atlas-compose-type").value;
 const text_3 = box_1.value.trim();
 const node_4 = squint_core.get(squint_core.deref(state), "focus");
 if (squint_core.truth_(squint_core.seq(text_3))) {
-const G__3_5 = kind_2;
-switch (G__3_5) {case "comment":
+const G__12_5 = kind_2;
+switch (G__12_5) {case "comment":
 requests.save_comment_BANG_(node_4, text_3);
 
 break;
@@ -222,8 +224,8 @@ return (squint_core.get(squint_core.deref(state), "focus") == null)};
 return null} else {
 const k_9 = e.key;
 const move_10 = (() => {
-const G__4_11 = k_9;
-switch (G__4_11) {case "ArrowUp":
+const G__13_11 = k_9;
+switch (G__13_11) {case "ArrowUp":
 return up_BANG_;
 
 break;
@@ -324,7 +326,7 @@ return squint_core.get(actions, "toggle-overview!")();
 
 break;
 default:
-if (squint_core.truth_(squint_core.re_matches(/[1-7]/, k_9))) {
+if (squint_core.truth_(squint_core.re_matches(/[1-8]/, k_9))) {
 return function () {
 return set_format_BANG_(squint_core.get(view.kinds, (squint_core.parse_long(k_9) - 1)));
 
@@ -352,18 +354,34 @@ st.write_hash_BANG_()};
 return render_BANG_();
 
 };
+var newer_QMARK_ = function (p__14) {
+const map___1_3 = p__14;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const version_5 = squint_core.get(map___1_4, "version");
+const shown_6 = squint_core.get(squint_core.deref(state), "atlas");
+if ((shown_6 == null)) {
+return true} else {
+return (version_5 > squint_core.get(shown_6, "version"))};
+
+};
+var fetched = async function (file) {
+const r_1 = (await fetch(file, ({"cache": "no-store"})));
+if (squint_core.truth_(r_1.ok)) {
+return (await r_1.json());
+};
+
+};
 var poll_BANG_ = async function () {
 try{
-const r_1 = (await fetch("map.json", ({"cache": "no-store"})));
-if (squint_core.truth_(r_1.ok)) {
-const atlas_2 = (await r_1.json());
-const shown_3 = squint_core.get(squint_core.deref(state), "atlas");
-if ((((shown_3 == null)) || ((squint_core.get(atlas_2, "version") > squint_core.get(shown_3, "version"))))) {
+const latest_1 = ((squint_core.truth_(squint_core.get(squint_core.deref(state), "atlas"))) ? ((await fetched("version.json"))) : (null));
+if (squint_core.truth_((((latest_1 == null)) || (newer_QMARK_(latest_1))))) {
+const atlas_2 = (await fetched("map.json"));
+if (squint_core.truth_(((squint_core.truth_(atlas_2)) ? (newer_QMARK_(atlas_2)) : (atlas_2)))) {
 return adopt_BANG_(atlas_2);
 };
 };
 }
-catch(__4){
+catch(__3){
 return null;
 }
 ;
@@ -389,6 +407,7 @@ return squint_core.swap_BANG_(state, squint_core.assoc, "detail", detail_6);
 };
 var start_BANG_ = async function () {
 view.mount_BANG_(actions);
+frames.listen_BANG_();
 restore_view_BANG_();
 document.addEventListener("keydown", on_key);
 window.addEventListener("storage", (function (e) {

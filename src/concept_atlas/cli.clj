@@ -6,6 +6,8 @@
             [clojure.java.io :as io]
             [clojure.string :as str]
             [concept-atlas.channel :as channel]
+            [concept-atlas.interactive :as interactive]
+            [concept-atlas.interactive-check :as interactive-check]
             [concept-atlas.map-file :as map-file]
             [concept-atlas.patch :as patch]
             [concept-atlas.requests :as requests]
@@ -13,7 +15,7 @@
             [concept-atlas.viewer :as viewer]
             [concept-atlas.wait :as wait]))
 
-(def version "0.1.0")
+(def version "0.2.0")
 
 (def usage
   "concept-atlas — concept maps an agent builds and a reader explores, served by html-channel
@@ -27,7 +29,9 @@
   open <slug> [--upgrade]                            print the map's url and a digest of it, for a new conversation;
                                                      --upgrade replaces the map's viewer with the installed one
   list                                               print every map under the root
-  check <slug>                                       run every content rule over the whole map; exit 1 on a problem
+  check <slug>                                       run every content rule over the whole map, and drive its
+                                                     interactive views in a browser; exit 1 on a problem.
+                                                     unchecked: views no browser was there to try
   guide                                              print ATLAS.md, the instructions for building and growing a map
   version
 
@@ -74,6 +78,23 @@
     :else (try [(json/parse-string (slurp (fs/file file))) nil]
                (catch Exception e [nil (str file " is not valid JSON: " (ex-message e))]))))
 
+(defn- adds-interactive? [ops]
+  (and (sequential? ops)
+       (some #(and (map? %)
+                   (or (= "interactive" (get % "kind"))
+                       (some (fn [reps] (and (map? reps) (contains? reps "interactive")))
+                             [(get % "representations") (let [n (get % "node")] (when (map? n) (get n "representations")))])))
+             ops)))
+
+(defn- not-ready-for-interactives
+  "Why this map can't take an interactive view yet, or nil."
+  [slug dir]
+  (if (viewer/shows-interactives? dir)
+    (try (channel/require-html-channel!) nil
+         (catch clojure.lang.ExceptionInfo e (ex-message e)))
+    (str "this map's viewer is older and can't show an interactive view; run `concept-atlas open " slug
+         " --upgrade`, then apply this patch again")))
+
 (defn- apply-patch
   "Exit 0 and {applied: true} when the patch is in the map; exit 1 and
   {applied: false, problems} when it was refused, with map.json untouched."
@@ -82,6 +103,7 @@
   (let [root (channel/root-from root)
         dir (channel/map-dir root slug)
         [ops unreadable] (read-patch file)
+        unreadable (or unreadable (when (adds-interactive? ops) (not-ready-for-interactives slug dir)))
         _ (map-file/read-atlas dir)     ; a missing map is the caller's error, not the patch's
         {:keys [atlas problems warnings]}
         (if unreadable
@@ -94,8 +116,19 @@
       (do (print-json {"slug" slug "applied" false "problems" problems "warnings" warnings})
           (System/exit 1)))))
 
+(defn- interactive-errors
+  "Errors from the interactive views the map holds now; those of a replaced view are history."
+  [root slug atlas]
+  (let [node-of (into {} (map (fn [[id file]] [file id])) (interactive/files-of atlas))]
+    (vec (for [{:strs [source message]} (when (seq node-of) (channel/page-errors root slug))
+               :when (node-of source)]
+           {"node" (node-of source) "message" message}))))
+
 (defn- print-report [root slug port report]
-  (print-json (merge (header root slug port (map-file/read-atlas (channel/map-dir root slug))) report)))
+  (let [atlas (map-file/read-atlas (channel/map-dir root slug))
+        errors (interactive-errors root slug atlas)]
+    (print-json (cond-> (merge (header root slug port atlas) report)
+                  (seq errors) (assoc "interactiveErrors" errors)))))
 
 (defn- wait-for-requests [slug {:keys [root port idle]}]
   (slug! "wait" slug)
@@ -131,12 +164,23 @@
                          (catch clojure.lang.ExceptionInfo e
                            {"slug" slug "url" (channel/page-url root slug port) "error" (ex-message e)})))))))
 
-(defn- check-map [slug {:keys [root]}]
+(defn- check-map [slug {:keys [root port]}]
   (slug! "check" slug)
-  (let [findings (rules/atlas-findings (map-file/read-atlas (channel/map-dir (channel/root-from root) slug)))
-        of (fn [level] (vec (for [f findings :when (= level (:level f))] {"node" (:node f) "text" (:text f)})))]
-    (print-json {"slug" slug "problems" (of :refuse) "warnings" (of :warn)})
-    (when (seq (of :refuse)) (System/exit 1))))
+  (let [dir (channel/map-dir (channel/root-from root) slug)
+        atlas (map-file/read-atlas dir)
+        findings (rules/atlas-findings atlas)
+        of (fn [level] (vec (for [f findings :when (= level (:level f))] {"node" (:node f) "text" (:text f)})))
+        files (interactive/files-of atlas)
+        {driven :problems unchecked :unchecked}
+        (when (seq files)
+          (channel/require-html-channel!)
+          (interactive-check/check dir files port))
+        problems (into (of :refuse) driven)]
+    (print-json (cond-> {"slug" slug "problems" problems "warnings" (of :warn)}
+                  (seq unchecked) (assoc "unchecked" unchecked
+                                         "hint" (str "No Chrome was found, so nobody tried these nodes' interactive views. "
+                                                     "Tell the user, or set HTML_CHANNEL_CHROME and check again."))))
+    (when (seq problems) (System/exit 1))))
 
 (defn guide-text [] (slurp (io/resource "concept_atlas/ATLAS.md")))
 

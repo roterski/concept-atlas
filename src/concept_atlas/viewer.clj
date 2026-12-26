@@ -12,6 +12,12 @@
   []
   (edn/read-string (slurp (io/resource (str resource-dir "files.edn")))))
 
+(defn shows-interactives?
+  "Whether the viewer copied into `dir` can show an interactive view; one
+  from before 0.2.0 would hide it without a word."
+  [dir]
+  (fs/regular-file? (fs/path dir "viewer/atlas/frames.mjs")))
+
 (defn install!
   "Copies the viewer into `dir`, replacing an earlier copy.
   Post: `dir`/atlas.html and its assets equal the installed version's, byte for byte."
