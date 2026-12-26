@@ -72,6 +72,7 @@ def main():
             if "node=r&" not in page.evaluate("location.hash"):
                 fail("an arrow key inside the interactive moved the map")
             shown().locator("[data-scrub]").press("Escape")
+            expect(page.locator("#atlas-title")).to_be_focused()  # Escape arrives as a message
             page.keyboard.press("ArrowDown")
             expect(page.locator("#atlas-title")).to_have_text("Part 1")
             print("B ok: arrows drive the interactive; Escape gives them back to the map")
