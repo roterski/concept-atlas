@@ -112,7 +112,8 @@
             "type": { "enum": ["expand", "rerepresent", "question", "flag", "end"] },
             "node": { "type": "string" },
             "kind": { "type": "string" },
-            "text": { "type": "string" }
+            "text": { "type": "string" },
+            "settings": { "type": "string", "description": "What the reader had set in the node's interactive view." }
           }
         },
         "by": { "type": "array", "items": { "type": "string" }, "description": "\"<node>\" or \"<node>#<kind>\": what answered it." },

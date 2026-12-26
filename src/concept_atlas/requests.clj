@@ -33,7 +33,7 @@
 
 (defn open-requests
   "Every request the reader sent that `atlas` has not resolved, oldest first, as
-  {\"id\" \"type\" \"node\" \"kind\" \"text\" \"at\"}. A round contributes its members."
+  {\"id\" \"type\" \"node\" \"kind\" \"text\" \"settings\" \"at\"}. A round contributes its members."
   [atlas entries]
   (let [latest (latest-entries entries)
         member-ids (fn [target]
@@ -44,7 +44,7 @@
                :when (and (map? value)
                           (served-types (get value "type"))
                           (not (contains? (get atlas "resolved") id)))]
-           (merge {"id" id "at" at} (select-keys value ["type" "node" "kind" "text"]))))))
+           (merge {"id" id "at" at} (select-keys value ["type" "node" "kind" "text" "settings"]))))))
 
 (defn- brief [atlas id]
   (let [{:strs [title gist summary]} (get-in atlas ["nodes" id])]

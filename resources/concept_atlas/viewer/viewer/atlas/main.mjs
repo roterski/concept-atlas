@@ -134,18 +134,26 @@ const box_1 = document.getElementById("atlas-compose-text");
 const kind_2 = document.getElementById("atlas-compose-type").value;
 const text_3 = box_1.value.trim();
 const node_4 = squint_core.get(squint_core.deref(state), "focus");
+const settings_5 = ((squint_core.truth_(squint_core.get(squint_core.deref(state), "without-settings"))) ? (null) : (frames.shown_settings()));
+const with_settings_6 = (function (request) {
+if (squint_core.truth_(settings_5)) {
+return squint_core.assoc(request, "settings", settings_5)} else {
+return request};
+
+});
 if (squint_core.truth_(squint_core.seq(text_3))) {
-const G__12_5 = kind_2;
-switch (G__12_5) {case "comment":
+const G__12_7 = kind_2;
+switch (G__12_7) {case "comment":
 requests.save_comment_BANG_(node_4, text_3);
 
 break;
 case "rerepresent":
-requests.send_now_BANG_(({"type": "rerepresent", "node": node_4, "kind": view.shown_kind(focused_node()), "text": text_3}));
+requests.send_now_BANG_(with_settings_6(({"type": "rerepresent", "node": node_4, "kind": view.shown_kind(focused_node()), "text": text_3})));
 
 break;
 default:
-requests.add_draft_BANG_(({"type": kind_2, "node": node_4, "text": text_3}))};
+requests.add_draft_BANG_(with_settings_6(({"type": kind_2, "node": node_4, "text": text_3})))};
+squint_core.swap_BANG_(state, squint_core.assoc, "without-settings", false);
 box_1.value = "";
 st.store_BANG_("composer", "");
 return render_BANG_();
@@ -192,6 +200,10 @@ return render_BANG_();
 }), "toggle-overview!": (function () {
 squint_core.swap_BANG_(state, squint_core.update, "overview", squint_core.not);
 return render_BANG_();
+
+}), "toggle-settings!": (function () {
+squint_core.swap_BANG_(state, squint_core.update, "without-settings", squint_core.not);
+return view.draw_settings_BANG_(actions);
 
 })});
 var typing_QMARK_ = function (e) {
@@ -407,7 +419,10 @@ return squint_core.swap_BANG_(state, squint_core.assoc, "detail", detail_6);
 };
 var start_BANG_ = async function () {
 view.mount_BANG_(actions);
-frames.listen_BANG_();
+frames.listen_BANG_((function () {
+return view.draw_settings_BANG_(actions);
+
+}));
 restore_view_BANG_();
 document.addEventListener("keydown", on_key);
 window.addEventListener("storage", (function (e) {

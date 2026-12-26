@@ -97,18 +97,22 @@
 
 (defn- compose!
   "Takes what the reader typed: a question or flag joins the round, a note is
-  saved, a re-represent request goes at once."
+  saved, a re-represent request goes at once. All but a note take along the settings
+  of the interactive on screen, unless the reader left them out."
   []
   (let [box (js/document.getElementById "atlas-compose-text")
         kind (.-value (js/document.getElementById "atlas-compose-type"))
         text (.trim (.-value box))
-        node (:focus @state)]
+        node (:focus @state)
+        settings (when-not (:without-settings @state) (frames/shown-settings))
+        with-settings (fn [request] (if settings (assoc request :settings settings) request))]
     (when (seq text)
       (case kind
         "comment" (requests/save-comment! node text)
-        "rerepresent" (requests/send-now! {:type "rerepresent" :node node
-                                           :kind (view/shown-kind (focused-node)) :text text})
-        (requests/add-draft! {:type kind :node node :text text}))
+        "rerepresent" (requests/send-now! (with-settings {:type "rerepresent" :node node
+                                                         :kind (view/shown-kind (focused-node)) :text text}))
+        (requests/add-draft! (with-settings {:type kind :node node :text text})))
+      (swap! state assoc :without-settings false)
       (set! (.-value box) "")
       (st/store! "composer" "")
       (render!))))
@@ -129,6 +133,7 @@
               (render!))
    :compose! compose!
    :composer-typed! (fn [text] (st/store! "composer" text))
+   :toggle-settings! (fn [] (swap! state update :without-settings not) (view/draw-settings! actions))
    :remove-draft! (fn [id] (requests/remove-draft! id) (render!))
    :send-round! (fn [] (requests/send-round!) (render!))
    :finish! (fn [] (requests/finish!) (render!))
@@ -209,7 +214,7 @@
 
 (defn ^:async start! []
   (view/mount! actions)
-  (frames/listen!)
+  (frames/listen! #(view/draw-settings! actions))
   (restore-view!)
   (.addEventListener js/document "keydown" on-key)
   ;; another tab of this map changed its drafts or what was seen: show the same

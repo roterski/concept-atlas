@@ -14,6 +14,7 @@
 (def max-alive 3)
 (def max-message-length 16384)
 (def max-errors 20)
+(def max-settings-length 500)
 (def max-height 6000)
 (def start-timeout-ms 10000)
 (def error-kinds #{"js" "load" "viz" "explorable"})
@@ -28,8 +29,21 @@
   (let [saved (get (st/stored "interactive-state" {}) node)]
     (when (= file (:file saved)) (:state saved))))
 
-(defn- save-state! [{:keys [node file]} state]
-  (st/store! "interactive-state" (assoc (st/stored "interactive-state" {}) node {:file file :state state})))
+(defn- save-state!
+  "Keeps the state to give back, and `settings`, the same in words when html-channel sends them."
+  [{:keys [node file]} state settings]
+  (st/store! "interactive-state"
+             (assoc (st/stored "interactive-state" {}) node
+                    {:file file :state state
+                     :settings (when (string? settings) (.slice settings 0 max-settings-length))})))
+
+(defn shown-settings
+  "What the reader set in the interactive on screen, in words. Nil when none is
+  on screen, or it was never touched."
+  []
+  (let [{:keys [node file hidden]} (last @alive)
+        saved (get (st/stored "interactive-state" {}) node)]
+    (when (and file (not hidden) (= file (:file saved))) (not-empty (:settings saved)))))
 
 (defn- tell-host! [{:keys [iframe hidden] :as frame}]
   (.postMessage (.-contentWindow iframe) {:hcFrame "host" :hidden (boolean hidden) :state (saved-state frame)} "*"))
@@ -47,7 +61,7 @@
       ;; html-channel stores only kinds it knows; the file is what marks it as an interactive's
       (f (if (contains? error-kinds kind) kind "js") (.slice (str message) 0 2000) file))))
 
-(defn- on-message! [e]
+(defn- on-message! [on-settings! e]
   ;; identical?, not =: squint's = looks inside objects, and a frame's window forbids that
   (when-let [frame (some #(when (identical? (.-contentWindow (:iframe %)) (.-source e)) %) @alive)]
     (let [data (.-data e)
@@ -61,7 +75,7 @@
           "height" (when (and (not (:hidden frame)) (js/Number.isFinite (.-height data)))
                      (set! (.. (:iframe frame) -style -height)
                            (str (js/Math.min max-height (js/Math.max 40 (.-height data))) "px")))
-          "state" (save-state! frame (.-state data))
+          "state" (do (save-state! frame (.-state data) (.-settings data)) (on-settings!))
           "error" (report! frame data)
           ;; focus, not just blur: the map's keys work again at once
           "leave" (when-not (:hidden frame) (some-> (js/document.getElementById "atlas-title") (.focus)))
@@ -105,4 +119,7 @@
 
 (defn hide-all! [] (doseq [f @alive] (set-hidden! f true)))
 
-(defn listen! [] (.addEventListener js/window "message" on-message!))
+(defn listen!
+  "`on-settings!` is called whenever the reader changed an interactive's settings."
+  [on-settings!]
+  (.addEventListener js/window "message" #(on-message! on-settings! %)))

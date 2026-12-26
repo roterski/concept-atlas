@@ -4,6 +4,7 @@ import * as atlas_DOT_state from './state.mjs';
 var max_alive = 3;
 var max_message_length = 16384;
 var max_errors = 20;
+var max_settings_length = 500;
 var max_height = 6000;
 var start_timeout_ms = 10000;
 var error_kinds = (new Set (["js", "load", "viz", "explorable"]));
@@ -19,12 +20,24 @@ return squint_core.get(saved_7, "state");
 };
 
 };
-var save_state_BANG_ = function (p__4, state) {
+var save_state_BANG_ = function (p__4, state, settings) {
 const map___1_3 = p__4;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const node_5 = squint_core.get(map___1_4, "node");
 const file_6 = squint_core.get(map___1_4, "file");
-return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interactive-state", ({})), node_5, ({"file": file_6, "state": state})));
+return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interactive-state", ({})), node_5, ({"file": file_6, "state": state, "settings": ((squint_core.string_QMARK_(settings)) ? (settings.slice(0, max_settings_length)) : (null))})));
+
+};
+var shown_settings = function () {
+const map___1_3 = squint_core.last(squint_core.deref(alive));
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const node_5 = squint_core.get(map___1_4, "node");
+const file_6 = squint_core.get(map___1_4, "file");
+const hidden_7 = squint_core.get(map___1_4, "hidden");
+const saved_8 = squint_core.get(st.stored("interactive-state", ({})), node_5);
+if (squint_core.truth_(((squint_core.truth_(file_6)) ? (((squint_core.not(hidden_7)) && (squint_core._EQ_(file_6, squint_core.get(saved_8, "file"))))) : (file_6)))) {
+return squint_core.not_empty(squint_core.get(saved_8, "settings"));
+};
 
 };
 var tell_host_BANG_ = function (p__5) {
@@ -71,7 +84,7 @@ return f_15(((squint_core.contains_QMARK_(error_kinds, kind_11)) ? (kind_11) : (
 };
 
 };
-var on_message_BANG_ = function (e) {
+var on_message_BANG_ = function (on_settings_BANG_, e) {
 const temp__23314__auto___1 = squint_core.some((function (_PERCENT_1) {
 if ((squint_core.get(_PERCENT_1, "iframe").contentWindow === e.source)) {
 return _PERCENT_1;
@@ -105,7 +118,8 @@ return squint_core.get(frame_2, "iframe").style.height = `${Math.min(max_height,
 
 break;
 case "state":
-return save_state_BANG_(frame_2, data_3.state);
+save_state_BANG_(frame_2, data_3.state, data_3.settings);
+return on_settings_BANG_();
 
 break;
 case "error":
@@ -206,9 +220,12 @@ set_hidden_BANG_(f_2, true)
 return null;
 
 };
-var listen_BANG_ = function () {
-return window.addEventListener("message", on_message_BANG_);
+var listen_BANG_ = function (on_settings_BANG_) {
+return window.addEventListener("message", (function (_PERCENT_1) {
+return on_message_BANG_(on_settings_BANG_, _PERCENT_1);
+
+}));
 
 };
 
-export { show_BANG_, max_message_length, max_errors, max_alive, error_kinds, hide_all_BANG_, start_timeout_ms, alive, listen_BANG_, max_height }
+export { max_settings_length, show_BANG_, max_message_length, max_errors, shown_settings, max_alive, error_kinds, hide_all_BANG_, start_timeout_ms, alive, listen_BANG_, max_height }

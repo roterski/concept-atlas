@@ -207,13 +207,29 @@
              (vector (el "h3" {} "Inside this")
                    (el "div.atlas-cards" {} (for [c (tree/children atlas focus)] (card atlas c nil actions))))))))
 
+(defn- settings-note [settings]
+  (when settings (el "span.atlas-settings" {} "with " settings)))
+
+(defn draw-settings!
+  "Shows beside the composer which settings of the interactive on screen go
+  along with what the reader sends, and lets them leave those out."
+  [{:keys [toggle-settings!]}]
+  (let [settings (frames/shown-settings)]
+    (fill! "atlas-compose-settings"
+           (when settings
+             (if (:without-settings @state)
+               (el "button.atlas-inline" {:type "button" :onclick toggle-settings!} "Send your settings along")
+               (vector (el "span" {} "Sent along: " settings " ")
+                       (el "button.atlas-inline" {:type "button" :onclick toggle-settings!} "leave out")))))))
+
 (defn- request-row [atlas focus r {:keys [go!]}]
-  (let [{:keys [type node kind text]} (:value r)
+  (let [{:keys [type node kind text settings]} (:value r)
         n (when node (tree/node atlas node))]
     (el (str "li.atlas-request" (if (= node focus) ".atlas-request-here" ""))
         {:data-state (:state r) :data-request (:id r)}
         (el "span.atlas-request-state" {} (:state r))
         (el "span" {} (get request-labels type) (when kind (str " as " kind)) (when text (str ": " text)))
+        (settings-note settings)
         (when (and n (not= node focus))
           (el "button.atlas-inline" {:type "button" :onclick #(go! node)} "on " (:title n)))
         (when (:note r) (el "span.atlas-request-note" {} (:note r)))
@@ -238,6 +254,7 @@
                         (el "span.atlas-request-state" {} "draft")
                         (el "span" {} (get request-labels (:type d)) ": " (:text d)
                             (when n (str " (on " (:title n) ")")))
+                        (settings-note (:settings d))
                         (el "button.atlas-inline" {:type "button" :onclick #(remove-draft! (:id d))} "remove"))))
               (el "button.atlas-send" {:type "button" :onclick send-round!}
                   "Send round (" (count drafts) ")"))))
@@ -298,6 +315,7 @@
                               (el "option" {:value "comment"} "Note to self (never sent)"))
                           text
                           (el "button" {:type "button" :id "atlas-compose-add" :onclick compose!} "Add"))
+                      (el "p" {:id "atlas-compose-settings"})
                       (el "div" {:id "atlas-drafts"})
                       (el "div" {:id "atlas-sent"}))
                   (el "p.atlas-keys" {}
@@ -317,5 +335,6 @@
       (draw-crumbs! atlas focus actions)
       (draw-focus! atlas focus actions)
       (draw-neighbours! atlas focus actions)
+      (draw-settings! actions)
       (draw-requests! atlas focus actions)
       (draw-overview! atlas focus actions))))

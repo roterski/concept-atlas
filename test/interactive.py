@@ -88,6 +88,21 @@ def main():
             expect(shown().locator("#o")).to_have_text("v5")
             print("C ok: three frames stay alive; a dropped one comes back with its settings")
 
+            chip = page.locator("#atlas-compose-settings")
+            expect(chip).to_contain_text("Sent along: v = 5")
+            ask = lambda text: (page.locator("#atlas-compose-text").fill(text), page.locator("#atlas-compose-add").click())
+            ask("why 5?")
+            chip.get_by_role("button").click()
+            ask("in general?")
+            expect(chip).to_contain_text("Sent along")         # leaving out counts once
+            page.locator("button", has_text="Send round (2)").click()
+            wait_for(lambda: sb.atlas("pending", "m")["requests"], 10, "the round didn't arrive")
+            sent = sb.atlas("pending", "m")["requests"]
+            if [(r["text"], r.get("settings")) for r in sent] != [("why 5?", "v = 5"), ("in general?", None)]:
+                fail("the agent got %s" % sent)
+            sb.apply("m", [{"op": "resolve", "request": r["id"], "by": [], "note": "seen"} for r in sent])
+            print("C2 ok: a question takes the interactive's settings along, unless the reader leaves them out")
+
             page.evaluate("location.hash = '#node=r.4&format=interactive&detail=full'")
             shown().locator("#x").fill("5")
             expect(shown().locator("#o")).to_have_text("5")
@@ -104,6 +119,7 @@ def main():
             print("D ok: unknown and oversized messages are ignored; a script error is shown and reaches the agent")
 
             page.evaluate("location.hash = '#node=r.5&format=explanation&detail=full'")
+            expect(page.locator("#atlas-compose-settings")).to_be_empty()
             page.locator("button", has_text="+ interactive").click()
             wait_for(lambda: sb.atlas("pending", "m")["requests"], 10, "asking for an interactive sent nothing")
             r = sb.atlas("pending", "m")["requests"][0]

@@ -296,8 +296,22 @@ return null;
 }))))) : (null)));
 
 };
-var request_row = function (atlas, focus, r, p__30) {
+var settings_note = function (settings) {
+if (squint_core.truth_(settings)) {
+return el("span.atlas-settings", ({}), "with ", settings);
+};
+
+};
+var draw_settings_BANG_ = function (p__30) {
 const map___1_3 = p__30;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const toggle_settings_BANG__5 = squint_core.get(map___1_4, "toggle-settings!");
+const settings_6 = frames.shown_settings();
+return fill_BANG_("atlas-compose-settings", ((squint_core.truth_(settings_6)) ? (((squint_core.truth_(squint_core.get(squint_core.deref(state), "without-settings"))) ? (el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}), "Send your settings along")) : (squint_core.vector(el("span", ({}), "Sent along: ", settings_6, " "), el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}), "leave out"))))) : (null)));
+
+};
+var request_row = function (atlas, focus, r, p__31) {
+const map___1_3 = p__31;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const go_BANG__5 = squint_core.get(map___1_4, "go!");
 const map___6_8 = squint_core.get(r, "value");
@@ -306,30 +320,31 @@ const type_10 = squint_core.get(map___6_9, "type");
 const node_11 = squint_core.get(map___6_9, "node");
 const kind_12 = squint_core.get(map___6_9, "kind");
 const text_13 = squint_core.get(map___6_9, "text");
-const n_14 = ((squint_core.truth_(node_11)) ? (tree.node(atlas, node_11)) : (null));
-return el(`${"li.atlas-request"}${((squint_core._EQ_(node_11, focus)) ? (".atlas-request-here") : (""))??''}`, ({"data-state": squint_core.get(r, "state"), "data-request": squint_core.get(r, "id")}), el("span.atlas-request-state", ({}), squint_core.get(r, "state")), el("span", ({}), squint_core.get(request_labels, type_10), ((squint_core.truth_(kind_12)) ? (`${" as "}${kind_12??''}`) : (null)), ((squint_core.truth_(text_13)) ? (`${": "}${text_13??''}`) : (null))), ((squint_core.truth_(((squint_core.truth_(n_14)) ? (!squint_core._EQ_(node_11, focus)) : (n_14)))) ? (el("button.atlas-inline", ({"type": "button", "onclick": (function () {
+const settings_14 = squint_core.get(map___6_9, "settings");
+const n_15 = ((squint_core.truth_(node_11)) ? (tree.node(atlas, node_11)) : (null));
+return el(`${"li.atlas-request"}${((squint_core._EQ_(node_11, focus)) ? (".atlas-request-here") : (""))??''}`, ({"data-state": squint_core.get(r, "state"), "data-request": squint_core.get(r, "id")}), el("span.atlas-request-state", ({}), squint_core.get(r, "state")), el("span", ({}), squint_core.get(request_labels, type_10), ((squint_core.truth_(kind_12)) ? (`${" as "}${kind_12??''}`) : (null)), ((squint_core.truth_(text_13)) ? (`${": "}${text_13??''}`) : (null))), settings_note(settings_14), ((squint_core.truth_(((squint_core.truth_(n_15)) ? (!squint_core._EQ_(node_11, focus)) : (n_15)))) ? (el("button.atlas-inline", ({"type": "button", "onclick": (function () {
 return go_BANG__5(node_11);
 
-})}), "on ", squint_core.get(n_14, "title"))) : (null)), ((squint_core.truth_(squint_core.get(r, "note"))) ? (el("span.atlas-request-note", ({}), squint_core.get(r, "note"))) : (null)), squint_core.lazy((function* () {
-for (let G__15 of squint_core.iterable(squint_core.get(r, "by"))) {
-const target_16 = G__15;
-const vec___17_20 = target_16.split("#");
-const id_21 = squint_core.nth(vec___17_20, 0, null);
-const by_kind_22 = squint_core.nth(vec___17_20, 1, null);
-const to_23 = tree.node(atlas, id_21);
-if (squint_core.truth_(to_23)) {
+})}), "on ", squint_core.get(n_15, "title"))) : (null)), ((squint_core.truth_(squint_core.get(r, "note"))) ? (el("span.atlas-request-note", ({}), squint_core.get(r, "note"))) : (null)), squint_core.lazy((function* () {
+for (let G__16 of squint_core.iterable(squint_core.get(r, "by"))) {
+const target_17 = G__16;
+const vec___18_21 = target_17.split("#");
+const id_22 = squint_core.nth(vec___18_21, 0, null);
+const by_kind_23 = squint_core.nth(vec___18_21, 1, null);
+const to_24 = tree.node(atlas, id_22);
+if (squint_core.truth_(to_24)) {
 yield el("button.atlas-inline", ({"type": "button", "onclick": (function () {
-return go_BANG__5(id_21, by_kind_22);
+return go_BANG__5(id_22, by_kind_23);
 
-})}), "→ ", squint_core.get(to_23, "title"), ((squint_core.truth_(by_kind_22)) ? (`${" ("}${by_kind_22??''}${")"}`) : (null)));}
+})}), "→ ", squint_core.get(to_24, "title"), ((squint_core.truth_(by_kind_23)) ? (`${" ("}${by_kind_23??''}${")"}`) : (null)));}
 }
 return null;
 
 })));
 
 };
-var draw_requests_BANG_ = function (atlas, focus, p__31) {
-const map___1_3 = p__31;
+var draw_requests_BANG_ = function (atlas, focus, p__32) {
+const map___1_3 = p__32;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const actions_5 = map___1_4;
 const remove_draft_BANG__6 = squint_core.get(map___1_4, "remove-draft!");
@@ -340,7 +355,7 @@ fill_BANG_("atlas-drafts", ((squint_core.truth_(squint_core.seq(drafts_8))) ? (s
 for (let G__10 of squint_core.iterable(drafts_8)) {
 const d_11 = G__10;
 const n_12 = tree.node(atlas, squint_core.get(d_11, "node"));
-yield el("li.atlas-request", ({"data-state": "draft"}), el("span.atlas-request-state", ({}), "draft"), el("span", ({}), squint_core.get(request_labels, squint_core.get(d_11, "type")), ": ", squint_core.get(d_11, "text"), ((squint_core.truth_(n_12)) ? (`${" (on "}${squint_core.get(n_12, "title")??''}${")"}`) : (null))), el("button.atlas-inline", ({"type": "button", "onclick": (function () {
+yield el("li.atlas-request", ({"data-state": "draft"}), el("span.atlas-request-state", ({}), "draft"), el("span", ({}), squint_core.get(request_labels, squint_core.get(d_11, "type")), ": ", squint_core.get(d_11, "text"), ((squint_core.truth_(n_12)) ? (`${" (on "}${squint_core.get(n_12, "title")??''}${")"}`) : (null))), settings_note(squint_core.get(d_11, "settings")), el("button.atlas-inline", ({"type": "button", "onclick": (function () {
 return remove_draft_BANG__6(squint_core.get(d_11, "id"));
 
 })}), "remove"));
@@ -358,8 +373,8 @@ return null;
 }))))) : (null)));
 
 };
-var draw_overview_BANG_ = function (atlas, focus, p__32) {
-const map___1_3 = p__32;
+var draw_overview_BANG_ = function (atlas, focus, p__33) {
+const map___1_3 = p__33;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const go_BANG__5 = squint_core.get(map___1_4, "go!");
 const toggle_overview_BANG__6 = squint_core.get(map___1_4, "toggle-overview!");
@@ -387,8 +402,8 @@ return append_BANG_(box_7, squint_core.vector(el("div.atlas-overview-head", ({})
 };
 
 };
-var mount_BANG_ = function (p__33) {
-const map___1_3 = p__33;
+var mount_BANG_ = function (p__34) {
+const map___1_3 = p__34;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const compose_BANG__5 = squint_core.get(map___1_4, "compose!");
 const composer_typed_BANG__6 = squint_core.get(map___1_4, "composer-typed!");
@@ -397,7 +412,7 @@ return composer_typed_BANG__6(_PERCENT_1.target.value);
 
 })}));
 text_7.value = st.stored("composer", "");
-return append_BANG_(region("atlas"), squint_core.vector(el("header", ({"id": "atlas-head"})), el("p", ({"id": "atlas-empty", "hidden": true}), "The map is being drawn. Its outline appears here in a moment."), el("div", ({"id": "atlas-map", "hidden": true}), el("nav", ({"id": "atlas-crumbs", "aria-label": "Path from the whole"})), el("div.atlas-stage", ({}), el("aside", ({"id": "atlas-prev"})), el("main", ({"id": "atlas-focus"}), el("div", ({"id": "atlas-focus-head"})), el("div", ({"id": "atlas-body"})), el("div", ({"id": "atlas-frames"})), el("div", ({"id": "atlas-answers"})), el("div", ({"id": "atlas-focus-foot"}))), el("aside", ({"id": "atlas-next"}))), el("section", ({"id": "atlas-children"})), el("section", ({"id": "atlas-requests", "aria-label": "Requests"}), el("div.atlas-composer", ({}), el("select", ({"id": "atlas-compose-type", "aria-label": "Kind of input"}), el("option", ({"value": "question"}), "Question (sent with the round)"), el("option", ({"value": "flag"}), "Flag: wrong or confusing (sent with the round)"), el("option", ({"value": "rerepresent"}), "Explain differently (sent now)"), el("option", ({"value": "comment"}), "Note to self (never sent)")), text_7, el("button", ({"type": "button", "id": "atlas-compose-add", "onclick": compose_BANG__5}), "Add")), el("div", ({"id": "atlas-drafts"})), el("div", ({"id": "atlas-sent"}))), el("p.atlas-keys", ({}), "Keys: arrows or h j k l move · n p read on and back · 1–8 or f format · + − detail · o overview · backspace back")), el("div", ({"id": "atlas-overview", "hidden": true}))));
+return append_BANG_(region("atlas"), squint_core.vector(el("header", ({"id": "atlas-head"})), el("p", ({"id": "atlas-empty", "hidden": true}), "The map is being drawn. Its outline appears here in a moment."), el("div", ({"id": "atlas-map", "hidden": true}), el("nav", ({"id": "atlas-crumbs", "aria-label": "Path from the whole"})), el("div.atlas-stage", ({}), el("aside", ({"id": "atlas-prev"})), el("main", ({"id": "atlas-focus"}), el("div", ({"id": "atlas-focus-head"})), el("div", ({"id": "atlas-body"})), el("div", ({"id": "atlas-frames"})), el("div", ({"id": "atlas-answers"})), el("div", ({"id": "atlas-focus-foot"}))), el("aside", ({"id": "atlas-next"}))), el("section", ({"id": "atlas-children"})), el("section", ({"id": "atlas-requests", "aria-label": "Requests"}), el("div.atlas-composer", ({}), el("select", ({"id": "atlas-compose-type", "aria-label": "Kind of input"}), el("option", ({"value": "question"}), "Question (sent with the round)"), el("option", ({"value": "flag"}), "Flag: wrong or confusing (sent with the round)"), el("option", ({"value": "rerepresent"}), "Explain differently (sent now)"), el("option", ({"value": "comment"}), "Note to self (never sent)")), text_7, el("button", ({"type": "button", "id": "atlas-compose-add", "onclick": compose_BANG__5}), "Add")), el("p", ({"id": "atlas-compose-settings"})), el("div", ({"id": "atlas-drafts"})), el("div", ({"id": "atlas-sent"}))), el("p.atlas-keys", ({}), "Keys: arrows or h j k l move · n p read on and back · 1–8 or f format · + − detail · o overview · backspace back")), el("div", ({"id": "atlas-overview", "hidden": true}))));
 
 };
 var render_BANG_ = function (actions) {
@@ -414,10 +429,11 @@ if (drawn_QMARK__7) {
 draw_crumbs_BANG_(atlas_5, focus_6, actions);
 draw_focus_BANG_(atlas_5, focus_6, actions);
 draw_neighbours_BANG_(atlas_5, focus_6, actions);
+draw_settings_BANG_(actions);
 draw_requests_BANG_(atlas_5, focus_6, actions);
 return draw_overview_BANG_(atlas_5, focus_6, actions);
 };
 
 };
 
-export { kinds, request_labels, el, ready_kinds, shown_kind, mount_BANG_, render_BANG_ }
+export { kinds, request_labels, el, ready_kinds, shown_kind, draw_settings_BANG_, mount_BANG_, render_BANG_ }

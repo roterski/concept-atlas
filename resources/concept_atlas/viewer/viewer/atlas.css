@@ -52,6 +52,9 @@ body { max-width: 76rem; }
 #atlas-requests { margin-top: 1.5rem; border-top: 1px solid var(--hc-line); padding-top: .75rem; }
 .atlas-composer { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr auto; gap: .5rem; align-items: start; }
 .atlas-composer textarea { min-height: 2.6rem; }
+#atlas-compose-settings { margin: .4rem 0; font-size: .9em; overflow-wrap: anywhere; }
+#atlas-compose-settings:empty { display: none; }
+.atlas-settings { margin-left: .4rem; font-size: .9em; color: var(--hc-muted); }
 #atlas-requests ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
 .atlas-request { padding: .3rem .5rem; border-left: 3px solid var(--hc-line); overflow-wrap: anywhere; }
 .atlas-request-here { border-left-color: var(--hc-accent); }
