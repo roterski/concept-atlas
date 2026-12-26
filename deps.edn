@@ -1,2 +1,2 @@
 {:paths ["src" "resources"]
- :deps {io.github.roterski/html-channel {:git/sha "2fdb036b8b1d156ceeb0c171a5e951d4e89896e5"}}}
+ :deps {io.github.roterski/html-channel {:git/sha "0428004f4cd5e4c16835b5b0d3c1ccedfcf6e1ad"}}}
