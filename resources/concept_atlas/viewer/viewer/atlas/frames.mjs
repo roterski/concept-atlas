@@ -20,23 +20,22 @@ return squint_core.get(saved_7, "state");
 };
 
 };
-var save_state_BANG_ = function (p__4, state, settings) {
+var save_state_BANG_ = function (p__4, state) {
 const map___1_3 = p__4;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const node_5 = squint_core.get(map___1_4, "node");
 const file_6 = squint_core.get(map___1_4, "file");
-return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interactive-state", ({})), node_5, ({"file": file_6, "state": state, "settings": ((squint_core.string_QMARK_(settings)) ? (settings.slice(0, max_settings_length)) : (null))})));
+return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interactive-state", ({})), node_5, ({"file": file_6, "state": state})));
 
 };
 var shown_settings = function () {
 const map___1_3 = squint_core.last(squint_core.deref(alive));
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
-const node_5 = squint_core.get(map___1_4, "node");
-const file_6 = squint_core.get(map___1_4, "file");
-const hidden_7 = squint_core.get(map___1_4, "hidden");
-const saved_8 = squint_core.get(st.stored("interactive-state", ({})), node_5);
-if (squint_core.truth_(((squint_core.truth_(file_6)) ? (((squint_core.not(hidden_7)) && (squint_core._EQ_(file_6, squint_core.get(saved_8, "file"))))) : (file_6)))) {
-return squint_core.not_empty(squint_core.get(saved_8, "settings"));
+const hidden_5 = squint_core.get(map___1_4, "hidden");
+const settings_6 = squint_core.get(map___1_4, "settings");
+if (squint_core.truth_(hidden_5)) {
+return null} else {
+return squint_core.not_empty(settings_6);
 };
 
 };
@@ -118,7 +117,9 @@ return squint_core.get(frame_2, "iframe").style.height = `${Math.min(max_height,
 
 break;
 case "state":
-save_state_BANG_(frame_2, data_3.state, data_3.settings);
+const settings_8 = data_3.settings;
+frame_2.settings = ((squint_core.string_QMARK_(settings_8)) ? (settings_8.slice(0, max_settings_length)) : (null));
+save_state_BANG_(frame_2, data_3.state);
 return on_settings_BANG_();
 
 break;
@@ -129,10 +130,10 @@ break;
 case "leave":
 if (squint_core.truth_(squint_core.get(frame_2, "hidden"))) {
 return null} else {
-const G__11_8 = document.getElementById("atlas-title");
-if ((G__11_8 == null)) {
+const G__11_9 = document.getElementById("atlas-title");
+if ((G__11_9 == null)) {
 return null} else {
-return G__11_8.focus()};
+return G__11_9.focus()};
 };
 
 break;
@@ -155,7 +156,7 @@ var open_BANG_ = function (region, node, file, title) {
 const box_1 = document.createElement("div");
 const note_2 = document.createElement("p");
 const iframe_3 = document.createElement("iframe");
-const frame_4 = ({"node": node, "file": file, "box": box_1, "iframe": iframe_3, "ready": false, "hidden": false, "errors": 0});
+const frame_4 = ({"node": node, "file": file, "box": box_1, "iframe": iframe_3, "ready": false, "hidden": false, "errors": 0, "settings": null});
 box_1.className = "atlas-frame";
 note_2.className = "atlas-note";
 note_2.hidden = true;

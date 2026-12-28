@@ -74,7 +74,7 @@ concept-atlas version
 - `wait` blocks until you have sent something the map hasn't answered, then prints those requests with the context an agent needs for each. An agent runs it as a background command, and its exit wakes the agent. Its `status` is `requests`, `end` (you clicked Finish) or `idle` (nothing for `--idle` seconds).
 - `pending` prints the same without waiting.
 - `open` prints a map's URL, tree, glossary and open requests, for an agent in a new conversation. `--upgrade` replaces the map's viewer with the installed one.
-- `check` runs every content rule over a whole map, and moves every control of its interactive views in headless Chrome. Without Chrome it lists them as `unchecked`.
+- `check` runs every content rule over a whole map, and tries each instrument of its interactive views in headless Chrome, until one of its controls changes it. Without Chrome it lists them as `unchecked`.
 - `guide` prints ATLAS.md.
 
 `--root` and `--port` work as in html-channel, and so do `HTML_CHANNEL_ROOT` and `HTML_CHANNEL_PORT`.

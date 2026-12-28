@@ -171,7 +171,12 @@
       (is (refused? "<iframe src=\"x\"></iframe>" "an <iframe>"))
       (is (refused? "<a href=\"https://example.com\">x</a>" "a link to another site"))
       (is (refused? "<script>localStorage.x = 1</script>" "saveState"))
-      (is (refused? "<!doctype html><body>x</body>" "a whole document")))
+      (is (refused? "<!doctype html><body>x</body>" "a whole document"))
+      (is (refused? "<body class=\"x\">x" "a whole document"))
+      (is (refused? "<script>x.innerHTML = `<iframe src=\"${u}\"></iframe>`</script>" "an <iframe>"))
+      (is (refused? "<style>p{min-height:100vh}</style>" "100vh")))
+    (testing "a comparison isn't a tag"
+      (is (ok "<script>while (tail < head && n <base) m = i < body.length || a <meta.b; if (b < a) c = '//x'</script>")))
     (is (refused-with? small-atlas (interactive "<p>nothing to drive</p>") "marks nothing as an instrument"))
     (testing "every other kind still refuses a script"
       (doseq [kind (disj rules/kinds "interactive")]

@@ -83,10 +83,11 @@
 (def ^:private interactive-refusals
   "What an interactive view may not contain. Its frame would block or ignore
   these; refusing them says why nothing would happen."
-  [[#"(?i)<!doctype|<\s*(html|head|body)\b" "a whole document; give only what goes inside <body>"]
-   [#"(?i)<\s*(iframe|object|embed|base|meta)\b" "an <iframe>, <object>, <embed>, <base> or <meta> element"]
-   [#"(?i)<\s*a\b[^>]*\bhref\s*=\s*[\"']?\s*(https?:)?//" "a link to another site, which a frame can't open; put it in the node's explanation"]
-   [#"\b(localStorage|sessionStorage|indexedDB)\b" "browser storage, which a frame doesn't have; use htmlChannel.saveState"]])
+  [[#"(?i)<!doctype|<(html|head|body)(\s[^<>]*)?>" "a whole document; give only what goes inside <body>"]
+   [#"(?i)<(iframe|object|embed|base|meta)(\s[^<>]*)?/?>" "an <iframe>, <object>, <embed>, <base> or <meta> element"]
+   [#"(?i)<a\s[^<>]*\bhref\s*=\s*[\"']?\s*(https?:)?//" "a link to another site, which a frame can't open; put it in the node's explanation"]
+   [#"\b(localStorage|sessionStorage|indexedDB)\b" "browser storage, which a frame doesn't have; use htmlChannel.saveState"]
+   [#"(?i)\b100[dsl]?vh\b" "100vh: a frame is as tall as its content, so it would grow without end; use px or aspect-ratio"]])
 
 (def ^:private loaded-url-re
   "A URL the browser would load: in src, a stylesheet's href, an import, fetch or url()."

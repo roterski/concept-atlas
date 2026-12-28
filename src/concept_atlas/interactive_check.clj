@@ -1,6 +1,7 @@
 (ns concept-atlas.interactive-check
-  "Drives every interactive view of a map in headless Chrome: each control is
-  moved, and one that changes nothing is reported as inert.
+  "Drives every interactive view of a map in headless Chrome: an
+  instrument's controls are moved until one changes it, and an instrument that
+  none of them changes is reported as inert.
 
   html-channel's own check does the browser work. It gets a page that opens
   every view in a frame as the viewer does, and passes on what each frame reports.

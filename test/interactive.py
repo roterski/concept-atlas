@@ -59,7 +59,7 @@ def main():
         page_url = sb.atlas("open", "m")["url"]
         with sync_playwright() as pw:
             browser = pw.chromium.launch()
-            page = browser.new_page()
+            page = browser.new_context().new_page()  # a context of its own, so a second tab can share it
             asked = []
             page.on("request", lambda r: asked.append(r.url.rsplit("/", 1)[-1]))
             page.goto(page_url + "#node=r&format=interactive&detail=full")
@@ -115,6 +115,20 @@ def main():
             things.first.click()                               # the root's own interactive
             expect(shown().locator("#o")).to_have_text("v5")
             print("C3 ok: the opening screen links every interactive, and opens it in full")
+
+            other = page.context.new_page()
+            other.goto(page_url + "#node=r&format=interactive&detail=full")
+            theirs = other.frame_locator(".atlas-frame:not([hidden]) iframe")
+            expect(theirs.locator("#o")).to_have_text("v5")
+            expect(other.locator("#atlas-compose-settings")).to_contain_text("v = 5")  # restored, not touched here
+            theirs.locator("[data-scrub]").press("End")
+            expect(other.locator("#atlas-compose-settings")).to_contain_text("v = 9")
+            other.close()
+            page.locator("#atlas-compose-type").select_option("comment")
+            expect(chip).to_be_empty()                         # a note is never sent
+            page.locator("#atlas-compose-type").select_option("question")
+            expect(chip).to_contain_text("v = 5")              # not the other tab's 9
+            print("C4 ok: settings are those on screen in this tab, and a note to self claims to send none")
 
             page.evaluate("location.hash = '#node=r.4&format=interactive&detail=full'")
             shown().locator("#x").fill("5")

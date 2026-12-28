@@ -97,14 +97,16 @@ Before writing one, read html-channel's guide, `/_kit/EXPLORABLE.md` on its serv
 
 - The body is what goes inside `<body>`: markup, `<style>` and `<script>`. Here scripts are allowed, and the format is always `html`.
 - Mark what the reader drives with `data-instrument="NAME"`. The kit's scrubs, state links, timelines, statecharts and `data-viz` blocks work.
+- The frame is as tall as its content: size with px or `aspect-ratio`, never `100vh`.
 - Libraries load only from `https://cdn.jsdelivr.net` at an exact version. The view can load, connect to and save nothing else.
-- Every control's value is kept when the reader leaves the node. For anything else they change, call `htmlChannel.saveState(value)` and listen for `hc-restore` on `document`.
+- Every control's value is kept when the reader leaves the node. For anything else they change, call `htmlChannel.saveState(value)`, at most 12,000 characters as JSON, and listen for `hc-restore` on `document`.
 - Put sources, and links to other sites, in the node's other views: a frame can't open them.
 - The map's opening screen lists every interactive under "Things to try", by its node's title: make that title say what the reader will find there.
-- Say in the `explanation` what the interactive view is for, since that is what the reader opens first.
+- Let the interactive view itself say what to do, in its first line: "Things to try" opens it directly, past the `explanation`.
 
 When a map has interactive views, run `concept-atlas check <slug>` before you say it is ready.
-It opens each in a browser and moves every control; `inert` means a control changed nothing. Fix what it names with `setRep`.
+It opens each in a browser and moves its controls one by one until the picture changes; `inert` means none of them changed it. Fix what it names with `setRep`.
+It doesn't try the controls after the first that works: read your code for those.
 When it lists views as `unchecked`, there was no browser: tell the user that nobody tried those.
 
 `interactiveErrors` in what `wait` and `pending` print are failures the reader ran into. Fix the view, whatever else was asked.

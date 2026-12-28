@@ -30,20 +30,19 @@
     (when (= file (:file saved)) (:state saved))))
 
 (defn- save-state!
-  "Keeps the state to give back, and `settings`, the same in words when html-channel sends them."
-  [{:keys [node file]} state settings]
+  "Keeps the state to give back to a later frame."
+  [{:keys [node file]} state]
   (st/store! "interactive-state"
              (assoc (st/stored "interactive-state" {}) node
-                    {:file file :state state
-                     :settings (when (string? settings) (.slice settings 0 max-settings-length))})))
+                    {:file file :state state})))
 
 (defn shown-settings
   "What the reader set in the interactive on screen, in words. Nil when none is
   on screen, or it was never touched."
   []
-  (let [{:keys [node file hidden]} (last @alive)
-        saved (get (st/stored "interactive-state" {}) node)]
-    (when (and file (not hidden) (= file (:file saved))) (not-empty (:settings saved)))))
+  ;; from the frame itself: another tab writes the stored state too
+  (let [{:keys [hidden settings]} (last @alive)]
+    (when-not hidden (not-empty settings))))
 
 (defn- tell-host! [{:keys [iframe hidden] :as frame}]
   (.postMessage (.-contentWindow iframe) {:hcFrame "host" :hidden (boolean hidden) :state (saved-state frame)} "*"))
@@ -75,7 +74,10 @@
           "height" (when (and (not (:hidden frame)) (js/Number.isFinite (.-height data)))
                      (set! (.. (:iframe frame) -style -height)
                            (str (js/Math.min max-height (js/Math.max 40 (.-height data))) "px")))
-          "state" (do (save-state! frame (.-state data) (.-settings data)) (on-settings!))
+          "state" (let [settings (.-settings data)]
+                    (set! (.-settings frame) (when (string? settings) (.slice settings 0 max-settings-length)))
+                    (save-state! frame (.-state data))
+                    (on-settings!))
           "error" (report! frame data)
           ;; focus, not just blur: the map's keys work again at once
           "leave" (when-not (:hidden frame) (some-> (js/document.getElementById "atlas-title") (.focus)))
@@ -91,7 +93,7 @@
   (let [box (js/document.createElement "div")
         note (js/document.createElement "p")
         iframe (js/document.createElement "iframe")
-        frame {:node node :file file :box box :iframe iframe :ready false :hidden false :errors 0}]
+        frame {:node node :file file :box box :iframe iframe :ready false :hidden false :errors 0 :settings nil}]
     (set! (.-className box) "atlas-frame")
     (set! (.-className note) "atlas-note")
     (set! (.-hidden note) true)

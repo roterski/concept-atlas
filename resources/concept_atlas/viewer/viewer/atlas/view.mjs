@@ -331,7 +331,7 @@ var draw_settings_BANG_ = function (p__31) {
 const map___1_3 = p__31;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const toggle_settings_BANG__5 = squint_core.get(map___1_4, "toggle-settings!");
-const settings_6 = frames.shown_settings();
+const settings_6 = ((("comment" === region("atlas-compose-type").value)) ? (null) : (frames.shown_settings()));
 return fill_BANG_("atlas-compose-settings", ((squint_core.truth_(settings_6)) ? (((squint_core.truth_(squint_core.get(squint_core.deref(state), "without-settings"))) ? (el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}), "Send your settings along")) : (squint_core.vector(el("span", ({}), "Sent along: ", settings_6, " "), el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}), "leave out"))))) : (null)));
 
 };
@@ -430,14 +430,18 @@ return append_BANG_(box_7, squint_core.vector(el("div.atlas-overview-head", ({})
 var mount_BANG_ = function (p__35) {
 const map___1_3 = p__35;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
-const compose_BANG__5 = squint_core.get(map___1_4, "compose!");
-const composer_typed_BANG__6 = squint_core.get(map___1_4, "composer-typed!");
-const text_7 = el("textarea", ({"id": "atlas-compose-text", "rows": "2", "aria-label": "Your question, flag or note", "placeholder": "Ask about this node, flag what is wrong or confusing, or leave yourself a note", "oninput": (function (_PERCENT_1) {
-return composer_typed_BANG__6(_PERCENT_1.target.value);
+const actions_5 = map___1_4;
+const compose_BANG__6 = squint_core.get(map___1_4, "compose!");
+const composer_typed_BANG__7 = squint_core.get(map___1_4, "composer-typed!");
+const text_8 = el("textarea", ({"id": "atlas-compose-text", "rows": "2", "aria-label": "Your question, flag or note", "placeholder": "Ask about this node, flag what is wrong or confusing, or leave yourself a note", "oninput": (function (_PERCENT_1) {
+return composer_typed_BANG__7(_PERCENT_1.target.value);
 
 })}));
-text_7.value = st.stored("composer", "");
-return append_BANG_(region("atlas"), squint_core.vector(el("header", ({"id": "atlas-head"})), el("p", ({"id": "atlas-empty", "hidden": true}), "The map is being drawn. Its outline appears here in a moment."), el("div", ({"id": "atlas-map", "hidden": true}), el("nav", ({"id": "atlas-crumbs", "aria-label": "Path from the whole"})), el("section", ({"id": "atlas-things-to-try"})), el("div.atlas-stage", ({}), el("aside", ({"id": "atlas-prev"})), el("main", ({"id": "atlas-focus"}), el("div", ({"id": "atlas-focus-head"})), el("div", ({"id": "atlas-body"})), el("div", ({"id": "atlas-frames"})), el("div", ({"id": "atlas-answers"})), el("div", ({"id": "atlas-focus-foot"}))), el("aside", ({"id": "atlas-next"}))), el("section", ({"id": "atlas-children"})), el("section", ({"id": "atlas-requests", "aria-label": "Requests"}), el("div.atlas-composer", ({}), el("select", ({"id": "atlas-compose-type", "aria-label": "Kind of input"}), el("option", ({"value": "question"}), "Question (sent with the round)"), el("option", ({"value": "flag"}), "Flag: wrong or confusing (sent with the round)"), el("option", ({"value": "rerepresent"}), "Explain differently (sent now)"), el("option", ({"value": "comment"}), "Note to self (never sent)")), text_7, el("button", ({"type": "button", "id": "atlas-compose-add", "onclick": compose_BANG__5}), "Add")), el("p", ({"id": "atlas-compose-settings"})), el("div", ({"id": "atlas-drafts"})), el("div", ({"id": "atlas-sent"}))), el("p.atlas-keys", ({}), "Keys: arrows or h j k l move · n p read on and back · 1–8 or f format · + − detail · o overview · backspace back")), el("div", ({"id": "atlas-overview", "hidden": true}))));
+text_8.value = st.stored("composer", "");
+return append_BANG_(region("atlas"), squint_core.vector(el("header", ({"id": "atlas-head"})), el("p", ({"id": "atlas-empty", "hidden": true}), "The map is being drawn. Its outline appears here in a moment."), el("div", ({"id": "atlas-map", "hidden": true}), el("nav", ({"id": "atlas-crumbs", "aria-label": "Path from the whole"})), el("section", ({"id": "atlas-things-to-try"})), el("div.atlas-stage", ({}), el("aside", ({"id": "atlas-prev"})), el("main", ({"id": "atlas-focus"}), el("div", ({"id": "atlas-focus-head"})), el("div", ({"id": "atlas-body"})), el("div", ({"id": "atlas-frames"})), el("div", ({"id": "atlas-answers"})), el("div", ({"id": "atlas-focus-foot"}))), el("aside", ({"id": "atlas-next"}))), el("section", ({"id": "atlas-children"})), el("section", ({"id": "atlas-requests", "aria-label": "Requests"}), el("div.atlas-composer", ({}), el("select", ({"id": "atlas-compose-type", "aria-label": "Kind of input", "onchange": (function () {
+return draw_settings_BANG_(actions_5);
+
+})}), el("option", ({"value": "question"}), "Question (sent with the round)"), el("option", ({"value": "flag"}), "Flag: wrong or confusing (sent with the round)"), el("option", ({"value": "rerepresent"}), "Explain differently (sent now)"), el("option", ({"value": "comment"}), "Note to self (never sent)")), text_8, el("button", ({"type": "button", "id": "atlas-compose-add", "onclick": compose_BANG__6}), "Add")), el("p", ({"id": "atlas-compose-settings"})), el("div", ({"id": "atlas-drafts"})), el("div", ({"id": "atlas-sent"}))), el("p.atlas-keys", ({}), "Keys: arrows or h j k l move · n p read on and back · 1–8 or f format · + − detail · o overview · backspace back")), el("div", ({"id": "atlas-overview", "hidden": true}))));
 
 };
 var render_BANG_ = function (actions) {

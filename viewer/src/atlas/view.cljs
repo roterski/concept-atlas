@@ -232,7 +232,8 @@
   "Shows beside the composer which settings of the interactive on screen go
   along with what the reader sends, and lets them leave those out."
   [{:keys [toggle-settings!]}]
-  (let [settings (frames/shown-settings)]
+  (let [settings (when-not (= "comment" (.-value (region "atlas-compose-type")))   ; a note is never sent
+                   (frames/shown-settings))]
     (fill! "atlas-compose-settings"
            (when settings
              (if (:without-settings @state)
@@ -303,7 +304,7 @@
 (defn mount!
   "Builds the page's fixed skeleton inside #atlas. `actions` as in `render!`;
   the composer's listeners are attached here, once."
-  [{:keys [compose! composer-typed!]}]
+  [{:keys [compose! composer-typed!] :as actions}]
   (let [text (el "textarea" {:id "atlas-compose-text" :rows "2" :aria-label "Your question, flag or note"
                              :placeholder "Ask about this node, flag what is wrong or confusing, or leave yourself a note"
                              :oninput #(composer-typed! (.. % -target -value))})]
@@ -327,7 +328,8 @@
                   (el "section" {:id "atlas-children"})
                   (el "section" {:id "atlas-requests" :aria-label "Requests"}
                       (el "div.atlas-composer" {}
-                          (el "select" {:id "atlas-compose-type" :aria-label "Kind of input"}
+                          (el "select" {:id "atlas-compose-type" :aria-label "Kind of input"
+                                        :onchange #(draw-settings! actions)}
                               (el "option" {:value "question"} "Question (sent with the round)")
                               (el "option" {:value "flag"} "Flag: wrong or confusing (sent with the round)")
                               (el "option" {:value "rerepresent"} "Explain differently (sent now)")
