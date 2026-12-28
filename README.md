@@ -17,7 +17,7 @@ bbin install io.github.roterski/html-channel
 bbin install io.github.roterski/concept-atlas
 ```
 
-It needs [babashka](https://babashka.org) 1.13.220 or newer, [bbin](https://github.com/babashka/bbin), and html-channel 1.2.0 or newer. It needs no Node.
+It needs [babashka](https://babashka.org) 1.13.220 or newer, [bbin](https://github.com/babashka/bbin), and html-channel 1.3.0 or newer. It needs no Node.
 
 ## Use with an agent
 

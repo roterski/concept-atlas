@@ -20,7 +20,7 @@ jobs:
       - name: html-channel, which serves the maps
         run: |
           curl -sLO https://raw.githubusercontent.com/babashka/bbin/main/bbin && chmod +x bbin && sudo mv bbin /usr/local/bin/
-          bbin install io.github.roterski/html-channel --git/sha ac1b5de6d2743ef387cd6bbaed89c2f385218148
+          bbin install io.github.roterski/html-channel --git/sha 789c8e08eff73f38eb2d51ca2c7addc289ccaa67
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: python -m venv .venv && .venv/bin/pip install playwright jsonschema && .venv/bin/playwright install --with-deps chromium
       - run: bb test

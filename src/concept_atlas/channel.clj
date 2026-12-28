@@ -23,7 +23,7 @@
 ;; a session name holds at most 64 characters, 6 of them the prefix
 (def slug-re #"[a-z0-9][a-z0-9-]{0,57}")
 
-(def min-html-channel [1 2 0])
+(def min-html-channel [1 3 0])
 
 (defn root-from
   "The html-channel root: `opt`, else $HTML_CHANNEL_ROOT, else <project>/ai/html-channel."
