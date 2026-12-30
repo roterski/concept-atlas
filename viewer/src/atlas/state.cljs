@@ -16,6 +16,7 @@
 ;; :trail     ids to return to with back, most recent last
 ;; :overview  true while the whole-tree overview is open
 ;; :sent      {request-id {:value :at}}: what this reader recorded on the page
+;; :rerepresent-waiting  true while a re-represent request waits for the interactive's settings
 ;; :finished  true once the reader clicked Finish in this tab
 (def state (atom {:atlas nil :focus nil :format nil :detail "full" :trail [] :overview false
                   :sent {} :finished false}))

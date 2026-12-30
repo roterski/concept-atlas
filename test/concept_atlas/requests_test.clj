@@ -15,12 +15,14 @@
   (let [entries (concat (sent "req-1" {"type" "expand" "node" "r.1.1"})
                         [(entry "note-1" {"type" "comment" "node" "r.1" "text" "mine"})
                          (entry "req-2" {"type" "question" "node" "r.2" "text" "Why backward?"})
-                         (entry "req-3" {"type" "flag" "node" "r.3" "text" "Unclear"})]
+                         (entry "req-3" {"type" "flag" "node" "r.3" "text" "Unclear" "settings" "v = 5"})]
                         (sent "round-1" {"type" "round" "requests" ["req-2" "req-3"]})
                         ;; saved, but never made a target: not sent
                         [(entry "req-4" {"type" "question" "node" "r" "text" "unsent"})])]
     (is (= ["req-1" "req-2" "req-3"] (map #(get % "id") (requests/open-requests atlas entries)))
         "a round contributes its members; comments and untargeted requests never appear")
+    (is (= [nil nil "v = 5"] (map #(get % "settings") (requests/open-requests atlas entries)))
+        "an interactive's settings come with the request")
     (testing "a resolved request is no longer open"
       (let [resolved (:atlas (patch/apply-ops atlas [{"op" "resolve" "request" "req-2" "by" ["r.2"]}]
                                               (assoc ctx :request-of (partial requests/request-of entries))))]
@@ -40,6 +42,12 @@
     (is (= ["r.2.1" "r.2.2" "r.2.3" "r.2.4"] (map #(get % "id") children)))
     (is (seq (get report "glossary")) "the glossary comes with every report")
     (is (< (count (json/generate-string report {:pretty true})) 5000) "one request's report stays under 5 KB")))
+
+(deftest a-request-about-a-node-with-an-interactive-view-names-its-file
+  (let [with-view (assoc-in atlas ["nodes" "r.2" "representations" "interactive"] {"status" "ready" "file" "interactive/r.2-7.html"})
+        file-in #(get (requests/context % {"type" "flag" "node" "r.2"}) "interactiveFile" :absent)]
+    (is (= "interactive/r.2-7.html" (file-in with-view)))
+    (is (= :absent (file-in atlas)))))
 
 (deftest while-the-map-is-filling-only-finish-is-reported
   (let [filling (assoc atlas "status" "filling")

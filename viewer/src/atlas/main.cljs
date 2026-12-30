@@ -4,7 +4,8 @@
 
   The page never changes; the map does. A newer map.json is merged in place,
   and the reader's position, format, detail level and unsent words stay put."
-  (:require [atlas.requests :as requests]
+  (:require [atlas.frames :as frames]
+            [atlas.requests :as requests]
             [atlas.state :as st :refer [state]]
             [atlas.tree :as tree]
             [atlas.view :as view]))
@@ -94,22 +95,49 @@
 
 ;; ---- requests ---------------------------------------------------------------------------
 
+;; how long a re-represent request waits for the settings of the interactive on screen
+(def rerepresent-wait-ms 300)
+
 (defn- compose!
   "Takes what the reader typed: a question or flag joins the round, a note is
-  saved, a re-represent request goes at once."
+  saved, a re-represent request goes at once. All but a note take along the settings
+  of the interactive on screen, unless the reader left them out. The frame is asked
+  for its latest: a draft shows at once and gets them whenever they come, a
+  re-represent request can't be changed once sent, so it waits for them, but not for
+  long. Its text stays in the box until it is sent, so leaving the page meanwhile
+  doesn't lose it, and Add does nothing until then."
   []
   (let [box (js/document.getElementById "atlas-compose-text")
         kind (.-value (js/document.getElementById "atlas-compose-type"))
         text (.trim (.-value box))
-        node (:focus @state)]
-    (when (seq text)
+        node (:focus @state)
+        shown (view/shown-kind (focused-node))
+        left-out? (:without-settings @state)
+        settings (when-not left-out? (frames/shown-settings))
+        settled (fn [limit-ms] (if left-out? (js/Promise.resolve nil) (frames/settled-settings limit-ms)))
+        clear-box! (fn []
+                     (when (= text (.trim (.-value box)))   ; the reader may have typed on meanwhile
+                       (set! (.-value box) "")
+                       (st/store! "composer" "")))]
+    (when (and (seq text) (not (:rerepresent-waiting @state)))
       (case kind
-        "comment" (requests/save-comment! node text)
-        "rerepresent" (requests/send-now! {:type "rerepresent" :node node
-                                           :kind (view/shown-kind (focused-node)) :text text})
-        (requests/add-draft! {:type kind :node node :text text}))
-      (set! (.-value box) "")
-      (st/store! "composer" "")
+        "comment" (do (requests/save-comment! node text)
+                      (clear-box!))
+        "rerepresent" (do (swap! state assoc :rerepresent-waiting true)
+                          (.then (settled rerepresent-wait-ms)
+                                 (fn [latest]
+                                   (swap! state assoc :rerepresent-waiting false)
+                                   (requests/send-now! (requests/with-settings {:type "rerepresent" :node node :kind shown :text text} latest))
+                                   (clear-box!)
+                                   (render!))))
+        (let [id (requests/add-draft! (requests/with-settings {:type kind :node node :text text} settings))]
+          (clear-box!)
+          (.then (settled nil)
+                 (fn [latest]
+                   (when (not= latest settings)
+                     (requests/set-draft-settings! id latest)
+                     (render!))))))
+      (swap! state assoc :without-settings false)
       (render!))))
 
 (def actions
@@ -117,6 +145,12 @@
           (when kind (swap! state assoc :format kind))
           (focus! id true)
           (when kind (st/write-hash!) (render!)))
+   ;; in full, because the gist and summary levels hide the interactive
+   :open-interactive! (fn [id]
+                        (swap! state assoc :format "interactive" :detail "full")
+                        (focus! id true)
+                        (st/write-hash!)
+                        (render!))
    :go-link! (fn [id] (focus! id true))
    :set-format! set-format!
    :set-detail! set-detail!
@@ -128,6 +162,7 @@
               (render!))
    :compose! compose!
    :composer-typed! (fn [text] (st/store! "composer" text))
+   :toggle-settings! (fn [] (swap! state update :without-settings not) (view/draw-settings! actions))
    :remove-draft! (fn [id] (requests/remove-draft! id) (render!))
    :send-round! (fn [] (requests/send-round!) (render!))
    :finish! (fn [] (requests/finish!) (render!))
@@ -157,7 +192,7 @@
                  "Escape" #(when (:overview @state) ((:toggle-overview! actions)))
                  ;; a number key chooses the format to read. It never sends a request: asking for a
                  ;; missing format takes a click on its dashed button
-                 (when (re-matches #"[1-7]" k) #(set-format! (get view/kinds (dec (parse-long k))))))]
+                 (when (re-matches #"[1-8]" k) #(set-format! (get view/kinds (dec (parse-long k))))))]
       (when move
         (.preventDefault e)
         (move)))))
@@ -177,16 +212,26 @@
       (st/write-hash!))
     (render!)))
 
+(defn- newer? [{:keys [version]}]
+  (let [shown (:atlas @state)]
+    (or (nil? shown) (> version (:version shown)))))
+
+(defn- ^:async fetched
+  "The JSON in `file` next to the page, or nil when there is none."
+  [file]
+  (let [r (js-await (js/fetch file {:cache "no-store"}))]
+    (when (.-ok r) (js-await (.json r)))))
+
 (defn ^:async poll!
-  "Fetches map.json and adopts it when its version is newer than the one shown."
+  "Adopts map.json when it is newer than the map shown. version.json, a few
+  bytes written after the map, says whether to fetch it at all; a map without
+  that file was last changed by an older concept-atlas, and is fetched every time."
   []
   (try
-    (let [r (js-await (js/fetch "map.json" {:cache "no-store"}))]
-      (when (.-ok r)
-        (let [atlas (js-await (.json r))
-              shown (:atlas @state)]
-          (when (or (nil? shown) (> (:version atlas) (:version shown)))
-            (adopt! atlas)))))
+    (let [latest (when (:atlas @state) (js-await (fetched "version.json")))]
+      (when (or (nil? latest) (newer? latest))
+        (let [atlas (js-await (fetched "map.json"))]
+          (when (and atlas (newer? atlas)) (adopt! atlas)))))
     (catch :default _ nil)))
 
 (defn- restore-view!
@@ -198,6 +243,7 @@
 
 (defn ^:async start! []
   (view/mount! actions)
+  (frames/listen! #(view/draw-settings! actions))
   (restore-view!)
   (.addEventListener js/document "keydown" on-key)
   ;; another tab of this map changed its drafts or what was seen: show the same

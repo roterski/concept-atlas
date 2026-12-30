@@ -1,4 +1,6 @@
 import * as squint_core from '../squint-core.js';
+import * as frames from './frames.mjs';
+import * as atlas_DOT_frames from './frames.mjs';
 import * as requests from './requests.mjs';
 import * as atlas_DOT_requests from './requests.mjs';
 import * as st from './state.mjs';
@@ -127,30 +129,74 @@ return set_format_BANG_(squint_core.get(ready_1, squint_core.mod((i_2 + 1), squi
 };
 
 };
+var rerepresent_wait_ms = 300;
 var compose_BANG_ = function () {
 const box_1 = document.getElementById("atlas-compose-text");
 const kind_2 = document.getElementById("atlas-compose-type").value;
 const text_3 = box_1.value.trim();
 const node_4 = squint_core.get(squint_core.deref(state), "focus");
-if (squint_core.truth_(squint_core.seq(text_3))) {
-const G__3_5 = kind_2;
-switch (G__3_5) {case "comment":
+const shown_5 = view.shown_kind(focused_node());
+const left_out_QMARK__6 = squint_core.get(squint_core.deref(state), "without-settings");
+const settings_7 = ((squint_core.truth_(left_out_QMARK__6)) ? (null) : (frames.shown_settings()));
+const settled_8 = (function (limit_ms) {
+if (squint_core.truth_(left_out_QMARK__6)) {
+return Promise.resolve(null)} else {
+return frames.settled_settings(limit_ms)};
+
+});
+const clear_box_BANG__9 = (function () {
+if (squint_core._EQ_(text_3, box_1.value.trim())) {
+box_1.value = "";
+return st.store_BANG_("composer", "");
+};
+
+});
+if (squint_core.truth_((() => {
+const and_10_11 = squint_core.seq(text_3);
+if (squint_core.truth_(and_10_11)) {
+return squint_core.not(squint_core.get(squint_core.deref(state), "rerepresent-waiting"))} else {
+return and_10_11};
+
+})())) {
+const G__13_12 = kind_2;
+switch (G__13_12) {case "comment":
 requests.save_comment_BANG_(node_4, text_3);
+clear_box_BANG__9();
 
 break;
 case "rerepresent":
-requests.send_now_BANG_(({"type": "rerepresent", "node": node_4, "kind": view.shown_kind(focused_node()), "text": text_3}));
+squint_core.swap_BANG_(state, squint_core.assoc, "rerepresent-waiting", true);
+settled_8(rerepresent_wait_ms).then((function (latest) {
+squint_core.swap_BANG_(state, squint_core.assoc, "rerepresent-waiting", false);
+requests.send_now_BANG_(requests.with_settings(({"type": "rerepresent", "node": node_4, "kind": shown_5, "text": text_3}), latest));
+clear_box_BANG__9();
+return render_BANG_();
+
+}));
 
 break;
 default:
-requests.add_draft_BANG_(({"type": kind_2, "node": node_4, "text": text_3}))};
-box_1.value = "";
-st.store_BANG_("composer", "");
+const id_14 = requests.add_draft_BANG_(requests.with_settings(({"type": kind_2, "node": node_4, "text": text_3}), settings_7));
+clear_box_BANG__9();
+settled_8(null).then((function (latest) {
+if (!squint_core._EQ_(latest, settings_7)) {
+requests.set_draft_settings_BANG_(id_14, latest);
+return render_BANG_();
+};
+
+}))};
+squint_core.swap_BANG_(state, squint_core.assoc, "without-settings", false);
 return render_BANG_();
 };
 
 };
-var actions = ({"request-kind!": pick_kind_BANG_, "set-format!": set_format_BANG_, "compose!": compose_BANG_, "go!": (function (id, kind) {
+var actions = ({"request-kind!": pick_kind_BANG_, "open-interactive!": (function (id) {
+squint_core.swap_BANG_(state, squint_core.assoc, "format", "interactive", "detail", "full");
+focus_BANG_(id, true);
+st.write_hash_BANG_();
+return render_BANG_();
+
+}), "set-format!": set_format_BANG_, "compose!": compose_BANG_, "go!": (function (id, kind) {
 if (squint_core.truth_(kind)) {
 squint_core.swap_BANG_(state, squint_core.assoc, "format", kind)};
 focus_BANG_(id, true);
@@ -191,6 +237,10 @@ return render_BANG_();
 squint_core.swap_BANG_(state, squint_core.update, "overview", squint_core.not);
 return render_BANG_();
 
+}), "toggle-settings!": (function () {
+squint_core.swap_BANG_(state, squint_core.update, "without-settings", squint_core.not);
+return view.draw_settings_BANG_(actions);
+
 })});
 var typing_QMARK_ = function (e) {
 const t_1 = e.target;
@@ -222,8 +272,8 @@ return (squint_core.get(squint_core.deref(state), "focus") == null)};
 return null} else {
 const k_9 = e.key;
 const move_10 = (() => {
-const G__4_11 = k_9;
-switch (G__4_11) {case "ArrowUp":
+const G__14_11 = k_9;
+switch (G__14_11) {case "ArrowUp":
 return up_BANG_;
 
 break;
@@ -324,7 +374,7 @@ return squint_core.get(actions, "toggle-overview!")();
 
 break;
 default:
-if (squint_core.truth_(squint_core.re_matches(/[1-7]/, k_9))) {
+if (squint_core.truth_(squint_core.re_matches(/[1-8]/, k_9))) {
 return function () {
 return set_format_BANG_(squint_core.get(view.kinds, (squint_core.parse_long(k_9) - 1)));
 
@@ -352,18 +402,34 @@ st.write_hash_BANG_()};
 return render_BANG_();
 
 };
+var newer_QMARK_ = function (p__15) {
+const map___1_3 = p__15;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const version_5 = squint_core.get(map___1_4, "version");
+const shown_6 = squint_core.get(squint_core.deref(state), "atlas");
+if ((shown_6 == null)) {
+return true} else {
+return (version_5 > squint_core.get(shown_6, "version"))};
+
+};
+var fetched = async function (file) {
+const r_1 = (await fetch(file, ({"cache": "no-store"})));
+if (squint_core.truth_(r_1.ok)) {
+return (await r_1.json());
+};
+
+};
 var poll_BANG_ = async function () {
 try{
-const r_1 = (await fetch("map.json", ({"cache": "no-store"})));
-if (squint_core.truth_(r_1.ok)) {
-const atlas_2 = (await r_1.json());
-const shown_3 = squint_core.get(squint_core.deref(state), "atlas");
-if ((((shown_3 == null)) || ((squint_core.get(atlas_2, "version") > squint_core.get(shown_3, "version"))))) {
+const latest_1 = ((squint_core.truth_(squint_core.get(squint_core.deref(state), "atlas"))) ? ((await fetched("version.json"))) : (null));
+if (squint_core.truth_((((latest_1 == null)) || (newer_QMARK_(latest_1))))) {
+const atlas_2 = (await fetched("map.json"));
+if (squint_core.truth_(((squint_core.truth_(atlas_2)) ? (newer_QMARK_(atlas_2)) : (atlas_2)))) {
 return adopt_BANG_(atlas_2);
 };
 };
 }
-catch(__4){
+catch(__3){
 return null;
 }
 ;
@@ -389,6 +455,10 @@ return squint_core.swap_BANG_(state, squint_core.assoc, "detail", detail_6);
 };
 var start_BANG_ = async function () {
 view.mount_BANG_(actions);
+frames.listen_BANG_((function () {
+return view.draw_settings_BANG_(actions);
+
+}));
 restore_view_BANG_();
 document.addEventListener("keydown", on_key);
 window.addEventListener("storage", (function (e) {
@@ -412,4 +482,4 @@ return setInterval(poll_BANG_, poll_ms);
 };
 start_BANG_();
 
-export { poll_ms, actions, poll_BANG_, start_BANG_ }
+export { poll_ms, rerepresent_wait_ms, actions, poll_BANG_, start_BANG_ }

@@ -5,14 +5,16 @@
   (`render!`). Two things are never redrawn while they are in use, so a map
   update arriving mid-read or mid-sentence costs the reader nothing:
   - the focused node's body, unless that node or the chosen view changed;
-  - the composer the reader types into."
+  - the composer the reader types into.
+  Interactive views aren't redrawn at all: atlas.frames shows and hides them."
   (:require [atlas.body :as body]
+            [atlas.frames :as frames]
             [atlas.requests :as requests]
             [atlas.state :as st :refer [state]]
             [atlas.tree :as tree]))
 
-;; the order kinds are offered in; keys 1–7 pick by position
-(def kinds ["explanation" "analogy" "diagram" "example" "formal" "contrast" "check"])
+;; the order kinds are offered in; keys 1–8 pick by position
+(def kinds ["explanation" "analogy" "diagram" "example" "formal" "contrast" "check" "interactive"])
 
 (def request-labels {"expand" "Go deeper" "rerepresent" "Explain differently" "question" "Question"
                      "flag" "Flag" "comment" "Note to self"})
@@ -107,6 +109,24 @@
              (vector (el "button.atlas-crumb" {:type "button" :onclick #(go! id) :title (:gist n)} (:title n))
                    (el "span.atlas-crumb-sep" {:aria-hidden "true"} "›"))))))
 
+(defn- draw-things-to-try!
+  "On the root, the map's opening screen, links every interactive in the map in
+  reading order: most sit levels down, where nothing else shows they exist."
+  [atlas focus {:keys [open-interactive!]}]
+  (let [ids (when (= focus (:root atlas))
+              (filterv #(some (fn [k] (= "interactive" k)) (ready-kinds (tree/node atlas %)))
+                       (tree/reading-order atlas)))]
+    (fill! "atlas-things-to-try"
+           (when (seq ids)
+             (vector (el "h3" {:id "atlas-things-to-try-title"} "Things to try")
+                     (el "ul" {:aria-labelledby "atlas-things-to-try-title"}
+                         (for [id ids
+                               :let [n (tree/node atlas id)]]
+                           (el "li" {}
+                               (el "button" {:type "button" :onclick #(open-interactive! id)
+                                             :data-node id :title (:gist n)}
+                                   (:title n))))))))))
+
 (defn- chips [atlas focus n {:keys [set-format! set-detail! request-kind!]}]
   (let [ready (ready-kinds n)
         shown (shown-kind n)]
@@ -131,6 +151,7 @@
   node's change stamp."
   [focus n]
   (let [holder (region "atlas-body")
+        answers (region "atlas-answers")
         kind (shown-kind n)
         detail (:detail @state)
         ;; the chosen format too: when the node lacks it, the shown kind stays put but the note changes
@@ -147,19 +168,28 @@
                       ". Ask for it with the dashed button above."))
                 (when-not (tree/filled? n)
                   (el "p.atlas-note" {} "Only the gist exists so far. Ask to go deeper, and the rest is written."))))
-      (when (and kind (= "full" detail))
+      (when (and kind (not= "interactive" kind) (= "full" detail))
         (let [rep (get (:representations n) kind)
               box (el "div.atlas-rep" {:data-kind kind})]
           (.append holder box)
           (body/render! box (:format rep) (:body rep) (str focus "#" kind))))
+      (.replaceChildren answers)
       (when (and (= "full" detail) (seq (:qa n)))
-        (.append holder
+        (.append answers
                  (el "div.atlas-qa" {}
                      (el "h3" {} "Questions answered here")
                      (for [[i qa] (map-indexed vector (:qa n))]
                        (let [answer (el "div" {})]
                          (body/render! answer (:format qa) (:a qa) (str focus "#qa" i))
                          (el "details" {} (el "summary" {} (:q qa)) answer)))))))))
+
+(defn- draw-frames!
+  "Shows the focused node's interactive view when it is the kind shown in full; hides it otherwise."
+  [focus n]
+  (let [file (get-in n [:representations :interactive :file])]
+    (if (and file (= "interactive" (shown-kind n)) (= "full" (:detail @state)))
+      (frames/show! (region "atlas-frames") focus file (:title n))
+      (frames/hide-all!))))
 
 (defn- draw-focus! [atlas focus {:keys [expand! go-link!] :as actions}]
   (let [n (tree/node atlas focus)]
@@ -170,6 +200,7 @@
            (el "p.atlas-gist" {} (:gist n))
            (chips atlas focus n actions))
     (draw-body! focus n)
+    (draw-frames! focus n)
     (fill! "atlas-focus-foot"
            (when (seq (:links n))
              (el "p.atlas-links" {} "See also: "
@@ -194,13 +225,35 @@
              (vector (el "h3" {} "Inside this")
                    (el "div.atlas-cards" {} (for [c (tree/children atlas focus)] (card atlas c nil actions))))))))
 
+(defn- settings-note [settings]
+  (when settings (el "span.atlas-settings" {} "with " settings)))
+
+(defn draw-settings!
+  "Shows beside the composer which settings of the interactive on screen go
+  along with what the reader sends, and lets them leave those out.
+  While a view moves by itself this runs every second, so the button stays the
+  same element: it keeps the focus."
+  [{:keys [toggle-settings!]}]
+  (let [settings (when-not (= "comment" (.-value (region "atlas-compose-type")))   ; a note is never sent
+                   (frames/shown-settings))
+        line (region "atlas-compose-settings")
+        left-out? (:without-settings @state)]
+    (if-not settings
+      (.replaceChildren line)
+      (do (when-not (.hasChildNodes line)
+            (append! line (vector (el "span" {})
+                                  (el "button.atlas-inline" {:type "button" :onclick toggle-settings!}))))
+          (set! (.-textContent (.querySelector line "span")) (if left-out? "" (str "Sent along: " settings " ")))
+          (set! (.-textContent (.querySelector line "button")) (if left-out? "Send your settings along" "leave out"))))))
+
 (defn- request-row [atlas focus r {:keys [go!]}]
-  (let [{:keys [type node kind text]} (:value r)
+  (let [{:keys [type node kind text settings]} (:value r)
         n (when node (tree/node atlas node))]
     (el (str "li.atlas-request" (if (= node focus) ".atlas-request-here" ""))
         {:data-state (:state r) :data-request (:id r)}
         (el "span.atlas-request-state" {} (:state r))
         (el "span" {} (get request-labels type) (when kind (str " as " kind)) (when text (str ": " text)))
+        (settings-note settings)
         (when (and n (not= node focus))
           (el "button.atlas-inline" {:type "button" :onclick #(go! node)} "on " (:title n)))
         (when (:note r) (el "span.atlas-request-note" {} (:note r)))
@@ -225,6 +278,7 @@
                         (el "span.atlas-request-state" {} "draft")
                         (el "span" {} (get request-labels (:type d)) ": " (:text d)
                             (when n (str " (on " (:title n) ")")))
+                        (settings-note (:settings d))
                         (el "button.atlas-inline" {:type "button" :onclick #(remove-draft! (:id d))} "remove"))))
               (el "button.atlas-send" {:type "button" :onclick send-round!}
                   "Send round (" (count drafts) ")"))))
@@ -255,7 +309,7 @@
 (defn mount!
   "Builds the page's fixed skeleton inside #atlas. `actions` as in `render!`;
   the composer's listeners are attached here, once."
-  [{:keys [compose! composer-typed!]}]
+  [{:keys [compose! composer-typed!] :as actions}]
   (let [text (el "textarea" {:id "atlas-compose-text" :rows "2" :aria-label "Your question, flag or note"
                              :placeholder "Ask about this node, flag what is wrong or confusing, or leave yourself a note"
                              :oninput #(composer-typed! (.. % -target -value))})]
@@ -266,27 +320,32 @@
               (el "p" {:id "atlas-empty" :hidden true} "The map is being drawn. Its outline appears here in a moment.")
               (el "div" {:id "atlas-map" :hidden true}
                   (el "nav" {:id "atlas-crumbs" :aria-label "Path from the whole"})
+                  (el "section" {:id "atlas-things-to-try"})
                   (el "div.atlas-stage" {}
                       (el "aside" {:id "atlas-prev"})
                       (el "main" {:id "atlas-focus"}
                           (el "div" {:id "atlas-focus-head"})
                           (el "div" {:id "atlas-body"})
+                          (el "div" {:id "atlas-frames"})
+                          (el "div" {:id "atlas-answers"})
                           (el "div" {:id "atlas-focus-foot"}))
                       (el "aside" {:id "atlas-next"}))
                   (el "section" {:id "atlas-children"})
                   (el "section" {:id "atlas-requests" :aria-label "Requests"}
                       (el "div.atlas-composer" {}
-                          (el "select" {:id "atlas-compose-type" :aria-label "Kind of input"}
+                          (el "select" {:id "atlas-compose-type" :aria-label "Kind of input"
+                                        :onchange #(draw-settings! actions)}
                               (el "option" {:value "question"} "Question (sent with the round)")
                               (el "option" {:value "flag"} "Flag: wrong or confusing (sent with the round)")
                               (el "option" {:value "rerepresent"} "Explain differently (sent now)")
                               (el "option" {:value "comment"} "Note to self (never sent)"))
                           text
                           (el "button" {:type "button" :id "atlas-compose-add" :onclick compose!} "Add"))
+                      (el "p" {:id "atlas-compose-settings"})
                       (el "div" {:id "atlas-drafts"})
                       (el "div" {:id "atlas-sent"}))
                   (el "p.atlas-keys" {}
-                      "Keys: arrows or h j k l move · n p read on and back · 1–7 or f format · + − detail · o overview · backspace back"))
+                      "Keys: arrows or h j k l move · n p read on and back · 1–8 or f format · + − detail · o overview · backspace back"))
               (el "div" {:id "atlas-overview" :hidden true})))))
 
 (defn render!
@@ -300,7 +359,9 @@
     (when atlas (draw-head! atlas actions))
     (when drawn?
       (draw-crumbs! atlas focus actions)
+      (draw-things-to-try! atlas focus actions)
       (draw-focus! atlas focus actions)
       (draw-neighbours! atlas focus actions)
+      (draw-settings! actions)
       (draw-requests! atlas focus actions)
       (draw-overview! atlas focus actions))))

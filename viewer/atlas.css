@@ -20,6 +20,12 @@ body { max-width: 76rem; }
 .atlas-crumb-sep { color: var(--hc-muted); }
 .atlas-crumb-here { font-weight: 700; }
 
+#atlas-things-to-try { margin: 0 0 1rem; }
+#atlas-things-to-try:empty { display: none; }
+#atlas-things-to-try h3 { font-size: 1rem; margin: 0 0 .4rem; }
+#atlas-things-to-try ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem; }
+#atlas-things-to-try button { text-align: left; overflow-wrap: anywhere; }
+
 .atlas-stage { display: grid; grid-template-columns: minmax(9rem, 1fr) minmax(0, 4fr) minmax(9rem, 1fr); gap: 1rem; align-items: start; }
 #atlas-focus { border: 1px solid var(--hc-line); border-radius: 10px; background: var(--hc-card); padding: 1rem 1.25rem; min-width: 0; }
 .atlas-edge { margin: 0; color: var(--hc-muted); font-size: .85em; text-transform: uppercase; letter-spacing: .04em; }
@@ -35,6 +41,8 @@ body { max-width: 76rem; }
    stacking context its z-index can't leave, so it can never cover the viewer's controls */
 .atlas-agent-content { contain: layout paint; overflow-x: auto; }
 .atlas-rep.atlas-plain, .atlas-plain { white-space: pre-wrap; }
+.atlas-frame iframe { display: block; width: 100%; border: 0; height: 12rem; }
+.atlas-frame[hidden] { display: none; }
 .atlas-qa { margin-top: 1rem; }
 .atlas-qa h3, #atlas-children h3, #atlas-requests h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 #atlas-focus-foot { margin-top: 1rem; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
@@ -50,6 +58,9 @@ body { max-width: 76rem; }
 #atlas-requests { margin-top: 1.5rem; border-top: 1px solid var(--hc-line); padding-top: .75rem; }
 .atlas-composer { display: grid; grid-template-columns: minmax(12rem, 18rem) 1fr auto; gap: .5rem; align-items: start; }
 .atlas-composer textarea { min-height: 2.6rem; }
+#atlas-compose-settings { margin: .4rem 0; font-size: .9em; overflow-wrap: anywhere; }
+#atlas-compose-settings:empty { display: none; }
+.atlas-settings { margin-left: .4rem; font-size: .9em; color: var(--hc-muted); }
 #atlas-requests ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
 .atlas-request { padding: .3rem .5rem; border-left: 3px solid var(--hc-line); overflow-wrap: anywhere; }
 .atlas-request-here { border-left-color: var(--hc-accent); }
@@ -71,5 +82,6 @@ body { max-width: 76rem; }
 @media (max-width: 52rem) {
   .atlas-stage { grid-template-columns: 1fr; }
   #atlas-focus { order: -1; }
-  .atlas-composer { grid-template-columns: 1fr; }
+  .atlas-composer { grid-template-columns: minmax(0, 1fr); }
+  .atlas-composer select { width: 100%; min-width: 0; }
 }

@@ -1,6 +1,7 @@
 (ns concept-atlas.test-runner
   (:require [clojure.test :as t]
             [concept-atlas.cli-test]
+            [concept-atlas.interactive-check-test]
             [concept-atlas.map-file-test]
             [concept-atlas.patch-test]
             [concept-atlas.requests-test]
@@ -13,5 +14,6 @@
                                           'concept-atlas.map-file-test
                                           'concept-atlas.requests-test
                                           'concept-atlas.wait-test
+                                          'concept-atlas.interactive-check-test
                                           'concept-atlas.cli-test)]
     (zero? (+ fail error))))

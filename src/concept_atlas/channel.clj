@@ -23,7 +23,7 @@
 ;; a session name holds at most 64 characters, 6 of them the prefix
 (def slug-re #"[a-z0-9][a-z0-9-]{0,57}")
 
-(def min-html-channel [0 4 0])
+(def min-html-channel [1 3 0])
 
 (defn root-from
   "The html-channel root: `opt`, else $HTML_CHANNEL_ROOT, else <project>/ai/html-channel."
@@ -61,6 +61,20 @@
   (for [e (store/entries root (str session-prefix slug))
         :when (and (= page (:page e)) (string? (:id e)))]
     {"id" (:id e) "value" (walk/stringify-keys (:value e)) "at" (:at e)}))
+
+(defn page-errors
+  "What failed on the map's page while the reader used it, as {\"source\"
+  \"message\"}, each once. An interactive view's errors have its file as source."
+  [root slug]
+  (let [session (str session-prefix slug)]
+    (for [{:keys [kind message source]} (store/errors root session page (store/current-rev! root session page))
+          :when source]
+      {"source" source "message" (str kind ": " message)})))
+
+(defn check-root
+  "The html-channel root that holds check pages while a check runs, outside every project."
+  []
+  (str (fs/path (registry/state-dir) "concept-atlas-check")))
 
 (defn- version-vec [s]
   (mapv parse-long (take 3 (re-seq #"\d+" (str s)))))

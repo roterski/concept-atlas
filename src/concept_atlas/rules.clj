@@ -6,7 +6,7 @@
   patch out of the map; a :warn finding is reported and the patch applies."
   (:require [clojure.string :as str]))
 
-(def kinds #{"explanation" "analogy" "diagram" "example" "check" "formal" "contrast"})
+(def kinds #{"explanation" "analogy" "diagram" "example" "check" "formal" "contrast" "interactive"})
 (def formats #{"html" "markdown"})
 (def rep-statuses #{"ready" "stub"})
 (def map-statuses #{"filling" "ready"})
@@ -80,6 +80,24 @@
   (or (second (re-find #"(?is)<pre[^>]*data-viz\s*=\s*[\"']?mermaid[\"']?[^>]*>(.*?)</pre>" (str body)))
       (second (re-find #"(?s)```mermaid[^\n]*\n(.*?)```" (str body)))))
 
+(def ^:private interactive-refusals
+  "What an interactive view may not contain. Its frame would block or ignore
+  these; refusing them says why nothing would happen."
+  [[#"(?i)<!doctype|<(html|head|body)(\s[^<>]*)?>" "a whole document; give only what goes inside <body>"]
+   ;; object, base and meta do nothing without an attribute, and `Promise<object>` is a type
+   [#"(?i)<(iframe|embed)(\s[^<>]*)?/?>|<(object|base|meta)\s+([a-z][\w:-]*\s+)*[a-z][\w:-]*\s*=(?![=>])" "an <iframe>, <object>, <embed>, <base> or <meta> element"]
+   [#"(?i)<a\s[^<>]*\bhref\s*=\s*[\"']?\s*(https?:)?//" "a link to another site, which a frame can't open; put it in the node's explanation"]
+   [#"\b(localStorage|sessionStorage|indexedDB)\b" "browser storage, which a frame doesn't have; use htmlChannel.saveState"]
+   [#"(?i)\b100[dsl]?vh\b" "100vh: a frame is as tall as its content, so it would grow without end; use px or aspect-ratio"]])
+
+(def ^:private loaded-url-re
+  "A URL the browser would load: in src, a stylesheet's href, an import, fetch or url().
+  After from and import only a quoted one: \"constants from https://…\" names a source."
+  #"(?i)(?:\bsrc\s*=\s*|<\s*link\b[^>]*?\bhref\s*=\s*|\bfrom\s*(?=[\"'`])|\bimport\s*\(?\s*(?=[\"'`])|\bfetch\s*\(\s*|\burl\(\s*)[\"'`]?\s*((?:https?:)?//[^\s\"'`)>]+)")
+
+(def ^:private pinned-cdn-re
+  #"https://cdn\.jsdelivr\.net/(npm/(@[^/@]+/)?[^/@]+|gh/[^/@]+/[^/@]+)@\d+\.\d+\.\d+[^/]*(/.*)?")
+
 (defn- refuse [text] {:level :refuse :text text})
 (defn- warn [text] {:level :warn :text text})
 
@@ -89,6 +107,21 @@
       (when (or (< n lo) (> n hi))
         (warn (str what " has " n " words; " lo "–" hi " are advised"))))))
 
+(defn- interactive-findings [{:strs [format body file]}]
+  (cond
+    file []                             ; stored by an earlier patch, which was checked
+    (blank? body) [(refuse "interactive has no body")]
+    :else
+    (concat
+     (when (not= "html" format) [(refuse (str "interactive has format " (pr-str format) "; it must be html"))])
+     (for [[re what] interactive-refusals :when (re-find re body)] (refuse (str "interactive contains " what)))
+     (for [url (distinct (map second (re-seq loaded-url-re body)))
+           :when (not (re-matches pinned-cdn-re url))]
+       (refuse (str "interactive loads " url "; it may load only from https://cdn.jsdelivr.net, at an exact version (npm/name@1.2.3/…)")))
+     (viz-markup-findings "interactive" body)
+     (when-not (re-find #"(?i)\bdata-(instrument|statechart)\b" body)
+       [(refuse "interactive marks nothing as an instrument: put data-instrument=\"NAME\" on what the reader drives, so the check can try it")]))))
+
 (defn representation-findings
   "Findings for one representation of kind `kind`."
   [kind {:strs [format body status] :as rep}]
@@ -97,6 +130,7 @@
     (not (map? rep)) [(refuse (str kind " must be an object with format and body"))]
     (not (rep-statuses status)) [(refuse (str kind " has status " (pr-str status) "; it must be ready or stub"))]
     (= "stub" status) []
+    (= "interactive" kind) (interactive-findings rep)
     :else
     (remove nil?
             (concat

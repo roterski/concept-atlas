@@ -271,6 +271,7 @@ def main():
                 "<a href=\"https://evil.example/phish\" style=\"position:fixed;inset:0;z-index:99;background:var(--hc-bg)\">cover</a>")
             atlas["nodes"]["r.4"]["changed"] = atlas["version"] = atlas["version"] + 1
             (map_dir / "map.json").write_text(json.dumps(atlas))  # by hand: `apply` would refuse this body
+            (map_dir / "version.json").write_text(json.dumps({"version": atlas["version"]}))
             page.wait_for_timeout(1500)
             page.locator(".atlas-kinds button", has_text="analogy").click()
             expect(page.locator(".atlas-rep #kept")).to_have_text("kept")

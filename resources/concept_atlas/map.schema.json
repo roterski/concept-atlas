@@ -37,7 +37,8 @@
         "summary": { "type": "string", "minLength": 1, "description": "Present once the node is filled." },
         "representations": {
           "type": "object",
-          "propertyNames": { "enum": ["explanation", "analogy", "diagram", "example", "check", "formal", "contrast"] },
+          "propertyNames": { "enum": ["explanation", "analogy", "diagram", "example", "check", "formal", "contrast", "interactive"] },
+          "properties": { "interactive": { "$ref": "#/$defs/interactive" } },
           "additionalProperties": { "$ref": "#/$defs/representation" }
         },
         "qa": {
@@ -67,6 +68,18 @@
         }
       },
       "additionalProperties": false
+    },
+    "interactive": {
+      "description": "A view the reader drives, in a file of its own next to map.json.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["status", "file"],
+          "properties": { "status": { "const": "ready" }, "file": { "type": "string", "pattern": "^interactive/[a-z0-9.]+-[0-9]+\\.html$" } },
+          "additionalProperties": false
+        },
+        { "type": "object", "required": ["status"], "properties": { "status": { "const": "stub" } }, "additionalProperties": false }
+      ]
     },
     "representation": {
       "oneOf": [
@@ -99,7 +112,8 @@
             "type": { "enum": ["expand", "rerepresent", "question", "flag", "end"] },
             "node": { "type": "string" },
             "kind": { "type": "string" },
-            "text": { "type": "string" }
+            "text": { "type": "string" },
+            "settings": { "type": "string", "description": "What the reader had set in the node's interactive view." }
           }
         },
         "by": { "type": "array", "items": { "type": "string" }, "description": "\"<node>\" or \"<node>#<kind>\": what answered it." },

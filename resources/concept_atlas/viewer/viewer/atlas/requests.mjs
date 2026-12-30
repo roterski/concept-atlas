@@ -25,7 +25,24 @@ return state.stored("drafts", []);
 
 };
 var add_draft_BANG_ = function (request) {
-return state.store_BANG_("drafts", drafts().concat([squint_core.assoc(request, "id", new_id("req"))]));
+const id_1 = new_id("req");
+state.store_BANG_("drafts", drafts().concat([squint_core.assoc(request, "id", id_1)]));
+return id_1;
+
+};
+var with_settings = function (request, settings) {
+if (squint_core.truth_(settings)) {
+return squint_core.assoc(request, "settings", settings)} else {
+return squint_core.dissoc(request, "settings")};
+
+};
+var set_draft_settings_BANG_ = function (id, settings) {
+return state.store_BANG_("drafts", drafts().map((function (_PERCENT_1) {
+if (squint_core._EQ_(id, squint_core.get(_PERCENT_1, "id"))) {
+return with_settings(_PERCENT_1, settings)} else {
+return _PERCENT_1};
+
+})));
 
 };
 var remove_draft_BANG_ = function (id) {
@@ -92,8 +109,8 @@ return null}}};
 
 };
 var awaiting_QMARK_ = function (atlas, type, node, kind) {
-return squint_core.boolean$(squint_core.some((function (p__5) {
-const map___1_3 = p__5;
+return squint_core.boolean$(squint_core.some((function (p__16) {
+const map___1_3 = p__16;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const value_5 = squint_core.get(map___1_4, "value");
 const state_6 = squint_core.get(map___1_4, "state");
@@ -152,4 +169,4 @@ return squint_core.vec(squint_core.sort_by("at", rows_6)).reverse();
 
 };
 
-export { awaiting_QMARK_, send_now_BANG_, save_comment_BANG_, drafts, remove_draft_BANG_, load_sent_BANG_, add_draft_BANG_, status, send_round_BANG_, all, finish_BANG_ }
+export { awaiting_QMARK_, send_now_BANG_, save_comment_BANG_, drafts, remove_draft_BANG_, set_draft_settings_BANG_, load_sent_BANG_, add_draft_BANG_, status, send_round_BANG_, all, finish_BANG_, with_settings }

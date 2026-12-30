@@ -1,8 +1,8 @@
 {:paths ["src" "resources"]
  :min-bb-version "1.13.220"
  ;; html-channel is used as a library, by concept-atlas.channel alone.
- ;; The sha is html-channel 0.4.0; its store and registry are not a documented interface.
- :deps {io.github.roterski/html-channel {:git/sha "2fdb036b8b1d156ceeb0c171a5e951d4e89896e5"}}
+ ;; The sha is html-channel 1.3.0, the same as in ci.yml; its store and registry are not a documented interface.
+ :deps {io.github.roterski/html-channel {:git/sha "c5340c50ca8712b91a3d1699adde1d0809ab31bc"}}
  :bbin/bin {concept-atlas {:main-opts ["-m" "concept-atlas.cli"]}}
 
  :tasks
@@ -47,5 +47,5 @@
         :extra-paths ["test"]
         :requires ([concept-atlas.test-runner :as runner])
         :task (do (when-not (runner/passed?) (System/exit 1))
-                  (doseq [t ["test/schema.py" "test/loop.py"]]
+                  (doseq [t ["test/schema.py" "test/loop.py" "test/interactive.py" "test/interactive_open.py"]]
                     (shell ".venv/bin/python" t)))}}}

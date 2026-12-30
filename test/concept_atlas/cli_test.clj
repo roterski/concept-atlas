@@ -64,7 +64,7 @@
         _ (fs/create-sym-link (fs/path bin "bb") bb)
         r (run root ["new" "alpha" "--concept" "Test"] :extra-env {"PATH" (str bin)})]
     (is (= 1 (:exit r)))
-    (is (str/includes? (:err r) "needs html-channel 0.4.0 or newer"))
+    (is (str/includes? (:err r) "needs html-channel 1.3.0 or newer"))
     (is (not (fs/exists? (fs/path root "atlas-alpha"))))))
 
 (deftest the-root-is-html-channels-root

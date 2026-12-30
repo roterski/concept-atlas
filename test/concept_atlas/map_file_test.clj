@@ -57,3 +57,21 @@
         (is (some? e) content)
         (is (re-find (re-pattern (str "^" (java.util.regex.Pattern/quote f) " " expected)) (str (ex-message e))) content)
         (is (not (str/includes? (str (ex-message e)) "\n")) "one line")))))
+
+(deftest an-interactive-body-becomes-a-file-of-its-own
+  (let [dir (new-map! (temp-root) "m")
+        _ (apply! dir [(node-op "r")])
+        size #(fs/size (map-file/file dir))
+        before (size)
+        set-view! (fn [text] (apply! dir [{"op" "setRep" "id" "r" "kind" "interactive"
+                                           "rep" {"format" "html" "body" (str "<div data-instrument=\"a\">" text "</div>")}}]))
+        file #(get-in (map-file/read-atlas dir) ["nodes" "r" "representations" "interactive" "file"])]
+    (set-view! (str/join (repeat 5000 "first ")))
+    (is (= "interactive/r-2.html" (file)))
+    (is (< (- (size) before) 200) "the map holds only the name")
+    (set-view! "second")
+    (is (= "interactive/r-3.html" (file)) "a new version gets a new name")
+    (is (str/includes? (slurp (fs/file dir "interactive/r-2.html")) "first") "and the old file stays as it was")
+    (apply! dir [{"op" "addQA" "id" "r" "q" "Why?" "a" "Because."}])
+    (is (= "interactive/r-3.html" (file)) "touching the node otherwise leaves its view alone")
+    (is (= {"version" 4} (json/parse-string (slurp (fs/file (map-file/version-file dir))))) "version.json follows the map")))

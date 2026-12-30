@@ -35,6 +35,15 @@ def main():
     rejected(lambda m: m["nodes"].update({"Not An Id": m["nodes"]["r.1"]}), "a node id that isn't a dotted path")
     print("rejects a map missing any top-level field, a node missing a required field, and unknown kinds and formats")
 
+    interactive = lambda m, r: m["nodes"]["r.1"]["representations"].update(interactive=r)
+    held = copy.deepcopy(example)
+    interactive(held, {"status": "ready", "file": "interactive/r.1-7.html"})
+    if not validator.is_valid(held):
+        fail("the schema rejects an interactive view held as a file")
+    rejected(lambda m: interactive(m, {"status": "ready", "format": "html", "body": "<p>x</p>"}), "an interactive view's body in the map")
+    rejected(lambda m: interactive(m, {"status": "ready", "file": "../map.json"}), "an interactive file outside its folder")
+    print("an interactive view is a file name, never a body")
+
     empty = {"concept": "x", "audience": "", "goal": "", "version": 0, "status": "filling", "root": None,
              "glossary": {}, "nodes": {}, "resolved": {}}
     if not validator.is_valid(empty):
