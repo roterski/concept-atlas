@@ -142,8 +142,8 @@ return request};
 
 });
 if (squint_core.truth_(squint_core.seq(text_3))) {
-const G__12_7 = kind_2;
-switch (G__12_7) {case "comment":
+const G__13_7 = kind_2;
+switch (G__13_7) {case "comment":
 requests.save_comment_BANG_(node_4, text_3);
 
 break;
@@ -242,8 +242,8 @@ return (squint_core.get(squint_core.deref(state), "focus") == null)};
 return null} else {
 const k_9 = e.key;
 const move_10 = (() => {
-const G__13_11 = k_9;
-switch (G__13_11) {case "ArrowUp":
+const G__14_11 = k_9;
+switch (G__14_11) {case "ArrowUp":
 return up_BANG_;
 
 break;
@@ -372,8 +372,8 @@ st.write_hash_BANG_()};
 return render_BANG_();
 
 };
-var newer_QMARK_ = function (p__14) {
-const map___1_3 = p__14;
+var newer_QMARK_ = function (p__15) {
+const map___1_3 = p__15;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const version_5 = squint_core.get(map___1_4, "version");
 const shown_6 = squint_core.get(squint_core.deref(state), "atlas");

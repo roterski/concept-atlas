@@ -9,7 +9,8 @@
   What runs in a frame is an agent's script, and isn't trusted. It reaches this
   page only by messages, documented in html-channel's frame.js; one from another
   source, of another type or too long is ignored."
-  (:require [atlas.state :as st]))
+  (:require [atlas.state :as st]
+            [atlas.tree :as tree]))
 
 (def max-alive 3)
 (def max-message-length 16384)
@@ -29,12 +30,20 @@
   (let [saved (get (st/stored "interactive-state" {}) node)]
     (when (= file (:file saved)) (:state saved))))
 
+(defn- current-view?
+  "False once the map gave the frame's node another view. The frame may still
+  be alive then, hidden, with its script running."
+  [{:keys [node file]}]
+  (= file (:file (:interactive (:representations (tree/node (:atlas @st/state) node))))))
+
 (defn- save-state!
-  "Keeps the state to give back to a later frame."
-  [{:keys [node file]} state]
-  (st/store! "interactive-state"
-             (assoc (st/stored "interactive-state" {}) node
-                    {:file file :state state})))
+  "Keeps the state to give back to a later frame. A node has one place for it,
+  which belongs to the view the node shows now."
+  [{:keys [node file] :as frame} state]
+  (when (current-view? frame)
+    (st/store! "interactive-state"
+               (assoc (st/stored "interactive-state" {}) node
+                      {:file file :state state}))))
 
 (defn shown-settings
   "What the reader set in the interactive on screen, in words. Nil when none is
@@ -68,7 +77,7 @@
       (when (and data (<= length max-message-length))
         (case (.-hcFrame data)
           "ready" (do (set! (.-ready frame) true)
-                      (notice! frame nil)
+                      (when (zero? (:errors frame)) (notice! frame nil))   ; it may have failed while loading
                       (tell-host! frame))
           ;; a hidden frame has no layout: its height then means nothing
           "height" (when (and (not (:hidden frame)) (js/Number.isFinite (.-height data)))

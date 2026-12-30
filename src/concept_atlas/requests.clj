@@ -58,16 +58,19 @@
 (defn context
   "What an agent needs to answer `request` without the whole map: the path from
   the root as gists, the node's summary, the representation the request is
-  anchored to, and the gists of its siblings and children.
+  anchored to, the file of its interactive view when it has one, and the gists
+  of its siblings and children.
   nil when the request names no node, or one the atlas doesn't hold."
   [atlas {:strs [node kind]}]
   (when-let [n (and (string? node) (get-in atlas ["nodes" node]))]
-    (let [parent (rules/parent-id node)]
+    (let [parent (rules/parent-id node)
+          interactive-file (get-in n ["representations" "interactive" "file"])]
       (cond-> {"path" (mapv #(brief atlas %) (path-to node))
                "summary" (get n "summary")
                "kinds" (vec (sort (keys (get n "representations"))))
                "siblings" (mapv #(brief atlas %) (remove #{node} (get-in atlas ["nodes" parent "children"])))
                "children" (mapv #(brief atlas %) (get n "children"))}
+        interactive-file (assoc "interactiveFile" interactive-file)
         (get-in n ["representations" kind]) (assoc "representation" (assoc (get-in n ["representations" kind]) "kind" kind))))))
 
 (defn report

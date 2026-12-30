@@ -141,7 +141,7 @@ def main():
             expect(page.locator(".atlas-frame:not([hidden]) .atlas-note")).to_be_visible()
             wait_for(lambda: sb.atlas("pending", "m").get("interactiveErrors"), 10, "the error didn't reach the agent")
             errors = sb.atlas("pending", "m")["interactiveErrors"]
-            if [e["node"] for e in errors] != ["r.4"] or "seven is broken" not in errors[0]["message"]:
+            if [(e["node"], e["file"]) for e in errors] != [("r.4", "interactive/r.4-1.html")] or "seven is broken" not in errors[0]["message"]:
                 fail("the agent sees %s" % errors)
             print("D ok: unknown and oversized messages are ignored; a script error is shown and reaches the agent")
 

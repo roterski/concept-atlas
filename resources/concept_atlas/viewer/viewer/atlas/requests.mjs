@@ -92,8 +92,8 @@ return null}}};
 
 };
 var awaiting_QMARK_ = function (atlas, type, node, kind) {
-return squint_core.boolean$(squint_core.some((function (p__15) {
-const map___1_3 = p__15;
+return squint_core.boolean$(squint_core.some((function (p__16) {
+const map___1_3 = p__16;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const value_5 = squint_core.get(map___1_4, "value");
 const state_6 = squint_core.get(map___1_4, "state");

@@ -1,6 +1,8 @@
 import * as squint_core from '../squint-core.js';
 import * as st from './state.mjs';
 import * as atlas_DOT_state from './state.mjs';
+import * as tree from './tree.mjs';
+import * as atlas_DOT_tree from './tree.mjs';
 var max_alive = 3;
 var max_message_length = 16384;
 var max_errors = 20;
@@ -20,12 +22,23 @@ return squint_core.get(saved_7, "state");
 };
 
 };
-var save_state_BANG_ = function (p__4, state) {
+var current_view_QMARK_ = function (p__4) {
 const map___1_3 = p__4;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const node_5 = squint_core.get(map___1_4, "node");
 const file_6 = squint_core.get(map___1_4, "file");
-return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interactive-state", ({})), node_5, ({"file": file_6, "state": state})));
+return squint_core._EQ_(file_6, squint_core.get(squint_core.get(squint_core.get(tree.node(squint_core.get(squint_core.deref(st.state), "atlas"), node_5), "representations"), "interactive"), "file"));
+
+};
+var save_state_BANG_ = function (p__5, state) {
+const map___1_3 = p__5;
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const frame_5 = map___1_4;
+const node_6 = squint_core.get(map___1_4, "node");
+const file_7 = squint_core.get(map___1_4, "file");
+if (squint_core.truth_(current_view_QMARK_(frame_5))) {
+return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interactive-state", ({})), node_6, ({"file": file_7, "state": state})));
+};
 
 };
 var shown_settings = function () {
@@ -39,8 +52,8 @@ return squint_core.not_empty(settings_6);
 };
 
 };
-var tell_host_BANG_ = function (p__5) {
-const map___1_3 = p__5;
+var tell_host_BANG_ = function (p__6) {
+const map___1_3 = p__6;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const frame_5 = map___1_4;
 const iframe_6 = squint_core.get(map___1_4, "iframe");
@@ -48,8 +61,8 @@ const hidden_7 = squint_core.get(map___1_4, "hidden");
 return iframe_6.contentWindow.postMessage(({"hcFrame": "host", "hidden": squint_core.boolean$(hidden_7), "state": saved_state(frame_5)}), "*");
 
 };
-var notice_BANG_ = function (p__6, text) {
-const map___1_3 = p__6;
+var notice_BANG_ = function (p__7, text) {
+const map___1_3 = p__7;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const box_5 = squint_core.get(map___1_4, "box");
 const p_6 = box_5.querySelector(".atlas-note");
@@ -57,12 +70,12 @@ p_6.textContent = ((squint_core.truth_(text)) ? (text) : (""));
 return p_6.hidden = (text == null);
 
 };
-var report_BANG_ = function (p__7, p__8) {
-const map___1_5 = p__7;
+var report_BANG_ = function (p__8, p__9) {
+const map___1_5 = p__8;
 const map___1_6 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_5))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_5))) ? (map___1_5) : (squint_core.seq_to_map_for_destructuring(map___1_5)))) : (map___1_5));
 const frame_7 = map___1_6;
 const file_8 = squint_core.get(map___1_6, "file");
-const map___3_9 = p__8;
+const map___3_9 = p__9;
 const map___3_10 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___3_9))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___3_9))) ? (map___3_9) : (squint_core.seq_to_map_for_destructuring(map___3_9)))) : (map___3_9));
 const kind_11 = squint_core.get(map___3_10, "kind");
 const message_12 = squint_core.get(map___3_10, "message");
@@ -70,10 +83,10 @@ if ((squint_core.get(frame_7, "errors") < max_errors)) {
 frame_7.errors = (squint_core.get(frame_7, "errors") + 1);
 notice_BANG_(frame_7, "Something in this interactive failed. The agent sees the error the next time it answers you.");
 const temp__23314__auto___13 = (() => {
-const G__9_14 = window.htmlChannel;
-if ((G__9_14 == null)) {
+const G__10_14 = window.htmlChannel;
+if ((G__10_14 == null)) {
 return null} else {
-return G__9_14.reportError};
+return G__10_14.reportError};
 
 })();
 if (squint_core.truth_(temp__23314__auto___13)) {
@@ -103,10 +116,11 @@ return Infinity;
 
 })();
 if (squint_core.truth_(((squint_core.truth_(data_3)) ? ((length_4 <= max_message_length)) : (data_3)))) {
-const G__10_6 = data_3.hcFrame;
-switch (G__10_6) {case "ready":
+const G__11_6 = data_3.hcFrame;
+switch (G__11_6) {case "ready":
 frame_2.ready = true;
-notice_BANG_(frame_2, null);
+if ((squint_core.get(frame_2, "errors") === 0)) {
+notice_BANG_(frame_2, null)};
 return tell_host_BANG_(frame_2);
 
 break;
@@ -130,10 +144,10 @@ break;
 case "leave":
 if (squint_core.truth_(squint_core.get(frame_2, "hidden"))) {
 return null} else {
-const G__11_9 = document.getElementById("atlas-title");
-if ((G__11_9 == null)) {
+const G__12_9 = document.getElementById("atlas-title");
+if ((G__12_9 == null)) {
 return null} else {
-return G__11_9.focus()};
+return G__12_9.focus()};
 };
 
 break;

@@ -47,5 +47,5 @@
         :extra-paths ["test"]
         :requires ([concept-atlas.test-runner :as runner])
         :task (do (when-not (runner/passed?) (System/exit 1))
-                  (doseq [t ["test/schema.py" "test/loop.py" "test/interactive.py"]]
+                  (doseq [t ["test/schema.py" "test/loop.py" "test/interactive.py" "test/interactive_open.py"]]
                     (shell ".venv/bin/python" t)))}}}

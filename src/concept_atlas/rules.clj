@@ -84,14 +84,16 @@
   "What an interactive view may not contain. Its frame would block or ignore
   these; refusing them says why nothing would happen."
   [[#"(?i)<!doctype|<(html|head|body)(\s[^<>]*)?>" "a whole document; give only what goes inside <body>"]
-   [#"(?i)<(iframe|object|embed|base|meta)(\s[^<>]*)?/?>" "an <iframe>, <object>, <embed>, <base> or <meta> element"]
+   ;; object, base and meta do nothing without an attribute, and `Promise<object>` is a type
+   [#"(?i)<(iframe|embed)(\s[^<>]*)?/?>|<(object|base|meta)\s+([a-z][\w:-]*\s+)*[a-z][\w:-]*\s*=(?![=>])" "an <iframe>, <object>, <embed>, <base> or <meta> element"]
    [#"(?i)<a\s[^<>]*\bhref\s*=\s*[\"']?\s*(https?:)?//" "a link to another site, which a frame can't open; put it in the node's explanation"]
    [#"\b(localStorage|sessionStorage|indexedDB)\b" "browser storage, which a frame doesn't have; use htmlChannel.saveState"]
    [#"(?i)\b100[dsl]?vh\b" "100vh: a frame is as tall as its content, so it would grow without end; use px or aspect-ratio"]])
 
 (def ^:private loaded-url-re
-  "A URL the browser would load: in src, a stylesheet's href, an import, fetch or url()."
-  #"(?i)(?:\bsrc\s*=\s*|<\s*link\b[^>]*?\bhref\s*=\s*|\bfrom\s*|\bimport\s*\(?\s*|\bfetch\s*\(\s*|\burl\(\s*)[\"'`]?\s*((?:https?:)?//[^\s\"'`)>]+)")
+  "A URL the browser would load: in src, a stylesheet's href, an import, fetch or url().
+  After from and import only a quoted one: \"constants from https://…\" names a source."
+  #"(?i)(?:\bsrc\s*=\s*|<\s*link\b[^>]*?\bhref\s*=\s*|\bfrom\s*(?=[\"'`])|\bimport\s*\(?\s*(?=[\"'`])|\bfetch\s*\(\s*|\burl\(\s*)[\"'`]?\s*((?:https?:)?//[^\s\"'`)>]+)")
 
 (def ^:private pinned-cdn-re
   #"https://cdn\.jsdelivr\.net/(npm/(@[^/@]+/)?[^/@]+|gh/[^/@]+/[^/@]+)@\d+\.\d+\.\d+[^/]*(/.*)?")

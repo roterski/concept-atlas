@@ -43,6 +43,12 @@
     (is (seq (get report "glossary")) "the glossary comes with every report")
     (is (< (count (json/generate-string report {:pretty true})) 5000) "one request's report stays under 5 KB")))
 
+(deftest a-request-about-a-node-with-an-interactive-view-names-its-file
+  (let [with-view (assoc-in atlas ["nodes" "r.2" "representations" "interactive"] {"status" "ready" "file" "interactive/r.2-7.html"})
+        file-in #(get (requests/context % {"type" "flag" "node" "r.2"}) "interactiveFile" :absent)]
+    (is (= "interactive/r.2-7.html" (file-in with-view)))
+    (is (= :absent (file-in atlas)))))
+
 (deftest while-the-map-is-filling-only-finish-is-reported
   (let [filling (assoc atlas "status" "filling")
         expand (sent "req-1" {"type" "expand" "node" "r.1.1"})

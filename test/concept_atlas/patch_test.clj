@@ -178,6 +178,17 @@
     (testing "a comparison isn't a tag"
       (is (ok "<script>while (tail < head && n <base) m = i < body.length || a <meta.b; if (b < a) c = '//x'</script>")))
     (is (refused-with? small-atlas (interactive "<p>nothing to drive</p>") "marks nothing as an instrument"))
+    (testing "a type isn't an element, and an element with an attribute is"
+      (is (ok "<script>/** @returns {Promise<object>} {Array<object | null>} */ if (n <base && c => d) x = 1</script>"))
+      (is (refused? "<object data=\"x.svg\"></object>" "an <iframe>, <object>"))
+      (is (refused? "<meta\n name=\"hc-libs\" content=\"d3\">" "<meta>"))
+      (is (refused? "<object hidden type=x>" "<object>"))
+      (is (refused? "<base href='/x/'>" "<base>")))
+    (testing "naming a source isn't loading it"
+      (is (ok "<p>Data from https://example.com/a</p><script>// constants from https://en.wikipedia.org/wiki/G\n// import https://example.com/b</script>"))
+      (is (refused? "<script type=module>import x from \"https://esm.sh/a\"</script>" "https://esm.sh/a"))
+      (is (refused? "<script type=module>import 'https://esm.sh/b'</script>" "https://esm.sh/b"))
+      (is (refused? "<style>@import url(https://example.com/c.css)</style>" "https://example.com/c.css")))
     (testing "every other kind still refuses a script"
       (doseq [kind (disj rules/kinds "interactive")]
         (is (refused-with? small-atlas [{"op" "setRep" "id" "r.1" "kind" kind "rep" (html "<script>1</script>")}] "a <script>") kind)))))

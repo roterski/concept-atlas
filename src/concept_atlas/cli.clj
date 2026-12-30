@@ -122,7 +122,7 @@
   (let [node-of (into {} (map (fn [[id file]] [file id])) (interactive/files-of atlas))]
     (vec (for [{:strs [source message]} (when (seq node-of) (channel/page-errors root slug))
                :when (node-of source)]
-           {"node" (node-of source) "message" message}))))
+           {"node" (node-of source) "file" source "message" message}))))
 
 (defn- print-report [root slug port report]
   (let [atlas (map-file/read-atlas (channel/map-dir root slug))
