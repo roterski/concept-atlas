@@ -35,9 +35,21 @@
 (defn drafts [] (state/stored "drafts" []))
 
 (defn add-draft!
-  "Queues a question or a flag for the next round."
+  "Queues a question or a flag for the next round. Returns the draft's id."
   [request]
-  (state/store! "drafts" (.concat (drafts) [(assoc request :id (new-id "req"))])))
+  (let [id (new-id "req")]
+    (state/store! "drafts" (.concat (drafts) [(assoc request :id id)]))
+    id))
+
+(defn with-settings
+  "`request` with these settings of an interactive, or with none when nil."
+  [request settings]
+  (if settings (assoc request :settings settings) (dissoc request :settings)))
+
+(defn set-draft-settings!
+  "Gives a draft other settings; one that was sent or removed stays as it was."
+  [id settings]
+  (state/store! "drafts" (.map (drafts) #(if (= id (:id %)) (with-settings % settings) %))))
 
 (defn remove-draft! [id]
   (state/store! "drafts" (.filter (drafts) #(not= id (:id %)))))

@@ -95,26 +95,49 @@
 
 ;; ---- requests ---------------------------------------------------------------------------
 
+;; how long a re-represent request waits for the settings of the interactive on screen
+(def rerepresent-wait-ms 300)
+
 (defn- compose!
   "Takes what the reader typed: a question or flag joins the round, a note is
   saved, a re-represent request goes at once. All but a note take along the settings
-  of the interactive on screen, unless the reader left them out."
+  of the interactive on screen, unless the reader left them out. The frame is asked
+  for its latest: a draft shows at once and gets them whenever they come, a
+  re-represent request can't be changed once sent, so it waits for them, but not for
+  long. Its text stays in the box until it is sent, so leaving the page meanwhile
+  doesn't lose it, and Add does nothing until then."
   []
   (let [box (js/document.getElementById "atlas-compose-text")
         kind (.-value (js/document.getElementById "atlas-compose-type"))
         text (.trim (.-value box))
         node (:focus @state)
-        settings (when-not (:without-settings @state) (frames/shown-settings))
-        with-settings (fn [request] (if settings (assoc request :settings settings) request))]
-    (when (seq text)
+        shown (view/shown-kind (focused-node))
+        left-out? (:without-settings @state)
+        settings (when-not left-out? (frames/shown-settings))
+        settled (fn [limit-ms] (if left-out? (js/Promise.resolve nil) (frames/settled-settings limit-ms)))
+        clear-box! (fn []
+                     (when (= text (.trim (.-value box)))   ; the reader may have typed on meanwhile
+                       (set! (.-value box) "")
+                       (st/store! "composer" "")))]
+    (when (and (seq text) (not (:rerepresent-waiting @state)))
       (case kind
-        "comment" (requests/save-comment! node text)
-        "rerepresent" (requests/send-now! (with-settings {:type "rerepresent" :node node
-                                                         :kind (view/shown-kind (focused-node)) :text text}))
-        (requests/add-draft! (with-settings {:type kind :node node :text text})))
+        "comment" (do (requests/save-comment! node text)
+                      (clear-box!))
+        "rerepresent" (do (swap! state assoc :rerepresent-waiting true)
+                          (.then (settled rerepresent-wait-ms)
+                                 (fn [latest]
+                                   (swap! state assoc :rerepresent-waiting false)
+                                   (requests/send-now! (requests/with-settings {:type "rerepresent" :node node :kind shown :text text} latest))
+                                   (clear-box!)
+                                   (render!))))
+        (let [id (requests/add-draft! (requests/with-settings {:type kind :node node :text text} settings))]
+          (clear-box!)
+          (.then (settled nil)
+                 (fn [latest]
+                   (when (not= latest settings)
+                     (requests/set-draft-settings! id latest)
+                     (render!))))))
       (swap! state assoc :without-settings false)
-      (set! (.-value box) "")
-      (st/store! "composer" "")
       (render!))))
 
 (def actions

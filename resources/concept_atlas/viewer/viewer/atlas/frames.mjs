@@ -11,6 +11,7 @@ var max_height = 6000;
 var start_timeout_ms = 10000;
 var error_kinds = (new Set (["js", "load", "viz", "explorable"]));
 var alive = squint_core.atom([]);
+var last_ask_id = squint_core.atom(0);
 var saved_state = function (p__3) {
 const map___1_3 = p__3;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
@@ -41,6 +42,16 @@ return st.store_BANG_("interactive-state", squint_core.assoc(st.stored("interact
 };
 
 };
+var whole_settings = function (settings) {
+if ((squint_core.count(settings) <= max_settings_length)) {
+return settings} else {
+const end_1 = settings.lastIndexOf(", ", (max_settings_length - 3));
+if ((end_1 > 0)) {
+return `${settings.slice(0, end_1)??''}${", …"}`} else {
+return `${settings.slice(0, (max_settings_length - 1)).replace((new RegExp("[\\uD800-\\uDBFF]$")), "")??''}${"…"}`};
+};
+
+};
 var shown_settings = function () {
 const map___1_3 = squint_core.last(squint_core.deref(alive));
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
@@ -50,6 +61,31 @@ if (squint_core.truth_(hidden_5)) {
 return null} else {
 return squint_core.not_empty(settings_6);
 };
+
+};
+var settled_settings = function (limit_ms) {
+const map___1_3 = squint_core.last(squint_core.deref(alive));
+const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
+const frame_5 = map___1_4;
+const iframe_6 = squint_core.get(map___1_4, "iframe");
+const hidden_7 = squint_core.get(map___1_4, "hidden");
+const ready_8 = squint_core.get(map___1_4, "ready");
+const asks_9 = squint_core.get(map___1_4, "asks");
+if (squint_core.truth_(((squint_core.not(ready_8)) || (hidden_7)))) {
+return Promise.resolve(shown_settings())} else {
+return (new Promise((function (resolve) {
+const id_10 = squint_core.swap_BANG_(last_ask_id, squint_core.inc);
+const settle_BANG__11 = (function () {
+asks_9.delete(id_10);
+return resolve(squint_core.not_empty(squint_core.get(frame_5, "settings")));
+
+});
+asks_9.set(id_10, settle_BANG__11);
+if (squint_core.truth_(limit_ms)) {
+setTimeout(settle_BANG__11, limit_ms)};
+return iframe_6.contentWindow.postMessage(({"hcFrame": "ask", "id": id_10}), "*");
+
+})))};
 
 };
 var tell_host_BANG_ = function (p__6) {
@@ -132,9 +168,17 @@ return squint_core.get(frame_2, "iframe").style.height = `${Math.min(max_height,
 break;
 case "state":
 const settings_8 = data_3.settings;
-frame_2.settings = ((squint_core.string_QMARK_(settings_8)) ? (settings_8.slice(0, max_settings_length)) : (null));
+frame_2.settings = ((squint_core.string_QMARK_(settings_8)) ? (whole_settings(settings_8)) : (null));
 save_state_BANG_(frame_2, data_3.state);
 return on_settings_BANG_();
+
+break;
+case "settled":
+const temp__23314__auto___9 = squint_core.get(frame_2, "asks").get(data_3.id);
+if (squint_core.truth_(temp__23314__auto___9)) {
+const settle_BANG__10 = temp__23314__auto___9;
+return settle_BANG__10();
+};
 
 break;
 case "error":
@@ -144,10 +188,10 @@ break;
 case "leave":
 if (squint_core.truth_(squint_core.get(frame_2, "hidden"))) {
 return null} else {
-const G__12_9 = document.getElementById("atlas-title");
-if ((G__12_9 == null)) {
+const G__12_11 = document.getElementById("atlas-title");
+if ((G__12_11 == null)) {
 return null} else {
-return G__12_9.focus()};
+return G__12_11.focus()};
 };
 
 break;
@@ -170,7 +214,7 @@ var open_BANG_ = function (region, node, file, title) {
 const box_1 = document.createElement("div");
 const note_2 = document.createElement("p");
 const iframe_3 = document.createElement("iframe");
-const frame_4 = ({"node": node, "file": file, "box": box_1, "iframe": iframe_3, "ready": false, "hidden": false, "errors": 0, "settings": null});
+const frame_4 = ({"errors": 0, "ready": false, "iframe": iframe_3, "file": file, "box": box_1, "settings": null, "node": node, "hidden": false, "asks": (new Map())});
 box_1.className = "atlas-frame";
 note_2.className = "atlas-note";
 note_2.hidden = true;
@@ -243,4 +287,4 @@ return on_message_BANG_(on_settings_BANG_, _PERCENT_1);
 
 };
 
-export { max_settings_length, show_BANG_, max_message_length, max_errors, shown_settings, max_alive, error_kinds, hide_all_BANG_, start_timeout_ms, alive, listen_BANG_, max_height }
+export { max_settings_length, show_BANG_, max_message_length, max_errors, shown_settings, max_alive, last_ask_id, error_kinds, settled_settings, hide_all_BANG_, start_timeout_ms, alive, listen_BANG_, max_height }

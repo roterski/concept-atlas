@@ -21,8 +21,11 @@
 (def error-kinds #{"js" "load" "viz" "explorable"})
 
 ;; the frames in the page, the one shown last at the end:
-;; {:node :file :box :iframe :ready :hidden :errors}
+;; {:node :file :box :iframe :ready :hidden :errors :settings :asks}
+;; :asks maps the id of an `ask` message to the function that its answer calls
 (def alive (atom []))
+
+(def last-ask-id (atom 0))
 
 (defn- saved-state
   "What the reader set in this version of the node's view, or nil."
@@ -45,6 +48,18 @@
                (assoc (st/stored "interactive-state" {}) node
                       {:file file :state state}))))
 
+(defn- whole-settings
+  "`settings` in at most `max-settings-length` characters: cut after a whole
+  setting, and ending in \"…\", so the agent knows that it doesn't see all."
+  [settings]
+  (if (<= (count settings) max-settings-length)
+    settings
+    (let [end (.lastIndexOf settings ", " (- max-settings-length 3))]
+      (if (pos? end)
+        (str (.slice settings 0 end) ", …")
+        ;; one endless setting: at least never half a character (an emoji is two)
+        (str (.replace (.slice settings 0 (dec max-settings-length)) (js/RegExp. "[\\uD800-\\uDBFF]$") "") "…")))))
+
 (defn shown-settings
   "What the reader set in the interactive on screen, in words. Nil when none is
   on screen, or it was never touched."
@@ -52,6 +67,24 @@
   ;; from the frame itself: another tab writes the stored state too
   (let [{:keys [hidden settings]} (last @alive)]
     (when-not hidden (not-empty settings))))
+
+(defn settled-settings
+  "A promise of `shown-settings` with what the frame on screen hasn't told yet:
+  the press on a button of the map may itself set something, by taking the focus
+  from a field. With `limit-ms`, the last ones known when no answer comes in that
+  time. With nil it waits as long as the frame takes, for ever if it never answers."
+  [limit-ms]
+  (let [{:keys [iframe hidden ready asks] :as frame} (last @alive)]
+    (if (or (not ready) hidden)
+      (js/Promise.resolve (shown-settings))
+      (js/Promise.
+       (fn [resolve]
+         (let [id (swap! last-ask-id inc)
+               ;; from this frame, though the reader may have moved on by now
+               settle! (fn [] (.delete asks id) (resolve (not-empty (:settings frame))))]
+           (.set asks id settle!)
+           (when limit-ms (js/setTimeout settle! limit-ms))
+           (.postMessage (.-contentWindow iframe) {:hcFrame "ask" :id id} "*")))))))
 
 (defn- tell-host! [{:keys [iframe hidden] :as frame}]
   (.postMessage (.-contentWindow iframe) {:hcFrame "host" :hidden (boolean hidden) :state (saved-state frame)} "*"))
@@ -84,9 +117,10 @@
                      (set! (.. (:iframe frame) -style -height)
                            (str (js/Math.min max-height (js/Math.max 40 (.-height data))) "px")))
           "state" (let [settings (.-settings data)]
-                    (set! (.-settings frame) (when (string? settings) (.slice settings 0 max-settings-length)))
+                    (set! (.-settings frame) (when (string? settings) (whole-settings settings)))
                     (save-state! frame (.-state data))
                     (on-settings!))
+          "settled" (when-let [settle! (.get (:asks frame) (.-id data))] (settle!))
           "error" (report! frame data)
           ;; focus, not just blur: the map's keys work again at once
           "leave" (when-not (:hidden frame) (some-> (js/document.getElementById "atlas-title") (.focus)))
@@ -102,7 +136,7 @@
   (let [box (js/document.createElement "div")
         note (js/document.createElement "p")
         iframe (js/document.createElement "iframe")
-        frame {:node node :file file :box box :iframe iframe :ready false :hidden false :errors 0 :settings nil}]
+        frame {:node node :file file :box box :iframe iframe :ready false :hidden false :errors 0 :settings nil :asks (js/Map.)}]
     (set! (.-className box) "atlas-frame")
     (set! (.-className note) "atlas-note")
     (set! (.-hidden note) true)

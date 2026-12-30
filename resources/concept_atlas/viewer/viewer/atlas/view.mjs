@@ -332,7 +332,16 @@ const map___1_3 = p__32;
 const map___1_4 = ((squint_core.truth_(squint_core.sequential_QMARK_(map___1_3))) ? (((squint_core.truth_(squint_core.vector_QMARK_(map___1_3))) ? (map___1_3) : (squint_core.seq_to_map_for_destructuring(map___1_3)))) : (map___1_3));
 const toggle_settings_BANG__5 = squint_core.get(map___1_4, "toggle-settings!");
 const settings_6 = ((("comment" === region("atlas-compose-type").value)) ? (null) : (frames.shown_settings()));
-return fill_BANG_("atlas-compose-settings", ((squint_core.truth_(settings_6)) ? (((squint_core.truth_(squint_core.get(squint_core.deref(state), "without-settings"))) ? (el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}), "Send your settings along")) : (squint_core.vector(el("span", ({}), "Sent along: ", settings_6, " "), el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}), "leave out"))))) : (null)));
+const line_7 = region("atlas-compose-settings");
+const left_out_QMARK__8 = squint_core.get(squint_core.deref(state), "without-settings");
+if (squint_core.not(settings_6)) {
+return line_7.replaceChildren()} else {
+if (squint_core.truth_(line_7.hasChildNodes())) {
+} else {
+append_BANG_(line_7, squint_core.vector(el("span", ({})), el("button.atlas-inline", ({"type": "button", "onclick": toggle_settings_BANG__5}))))};
+line_7.querySelector("span").textContent = ((squint_core.truth_(left_out_QMARK__8)) ? ("") : (`${"Sent along: "}${settings_6??''}${" "}`));
+return line_7.querySelector("button").textContent = ((squint_core.truth_(left_out_QMARK__8)) ? ("Send your settings along") : ("leave out"));
+};
 
 };
 var request_row = function (atlas, focus, r, p__33) {

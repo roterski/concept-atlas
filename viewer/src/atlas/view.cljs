@@ -230,16 +230,21 @@
 
 (defn draw-settings!
   "Shows beside the composer which settings of the interactive on screen go
-  along with what the reader sends, and lets them leave those out."
+  along with what the reader sends, and lets them leave those out.
+  While a view moves by itself this runs every second, so the button stays the
+  same element: it keeps the focus."
   [{:keys [toggle-settings!]}]
   (let [settings (when-not (= "comment" (.-value (region "atlas-compose-type")))   ; a note is never sent
-                   (frames/shown-settings))]
-    (fill! "atlas-compose-settings"
-           (when settings
-             (if (:without-settings @state)
-               (el "button.atlas-inline" {:type "button" :onclick toggle-settings!} "Send your settings along")
-               (vector (el "span" {} "Sent along: " settings " ")
-                       (el "button.atlas-inline" {:type "button" :onclick toggle-settings!} "leave out")))))))
+                   (frames/shown-settings))
+        line (region "atlas-compose-settings")
+        left-out? (:without-settings @state)]
+    (if-not settings
+      (.replaceChildren line)
+      (do (when-not (.hasChildNodes line)
+            (append! line (vector (el "span" {})
+                                  (el "button.atlas-inline" {:type "button" :onclick toggle-settings!}))))
+          (set! (.-textContent (.querySelector line "span")) (if left-out? "" (str "Sent along: " settings " ")))
+          (set! (.-textContent (.querySelector line "button")) (if left-out? "Send your settings along" "leave out"))))))
 
 (defn- request-row [atlas focus r {:keys [go!]}]
   (let [{:keys [type node kind text settings]} (:value r)

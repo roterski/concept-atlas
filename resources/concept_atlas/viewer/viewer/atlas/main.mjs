@@ -129,33 +129,63 @@ return set_format_BANG_(squint_core.get(ready_1, squint_core.mod((i_2 + 1), squi
 };
 
 };
+var rerepresent_wait_ms = 300;
 var compose_BANG_ = function () {
 const box_1 = document.getElementById("atlas-compose-text");
 const kind_2 = document.getElementById("atlas-compose-type").value;
 const text_3 = box_1.value.trim();
 const node_4 = squint_core.get(squint_core.deref(state), "focus");
-const settings_5 = ((squint_core.truth_(squint_core.get(squint_core.deref(state), "without-settings"))) ? (null) : (frames.shown_settings()));
-const with_settings_6 = (function (request) {
-if (squint_core.truth_(settings_5)) {
-return squint_core.assoc(request, "settings", settings_5)} else {
-return request};
+const shown_5 = view.shown_kind(focused_node());
+const left_out_QMARK__6 = squint_core.get(squint_core.deref(state), "without-settings");
+const settings_7 = ((squint_core.truth_(left_out_QMARK__6)) ? (null) : (frames.shown_settings()));
+const settled_8 = (function (limit_ms) {
+if (squint_core.truth_(left_out_QMARK__6)) {
+return Promise.resolve(null)} else {
+return frames.settled_settings(limit_ms)};
 
 });
-if (squint_core.truth_(squint_core.seq(text_3))) {
-const G__13_7 = kind_2;
-switch (G__13_7) {case "comment":
+const clear_box_BANG__9 = (function () {
+if (squint_core._EQ_(text_3, box_1.value.trim())) {
+box_1.value = "";
+return st.store_BANG_("composer", "");
+};
+
+});
+if (squint_core.truth_((() => {
+const and_10_11 = squint_core.seq(text_3);
+if (squint_core.truth_(and_10_11)) {
+return squint_core.not(squint_core.get(squint_core.deref(state), "rerepresent-waiting"))} else {
+return and_10_11};
+
+})())) {
+const G__13_12 = kind_2;
+switch (G__13_12) {case "comment":
 requests.save_comment_BANG_(node_4, text_3);
+clear_box_BANG__9();
 
 break;
 case "rerepresent":
-requests.send_now_BANG_(with_settings_6(({"type": "rerepresent", "node": node_4, "kind": view.shown_kind(focused_node()), "text": text_3})));
+squint_core.swap_BANG_(state, squint_core.assoc, "rerepresent-waiting", true);
+settled_8(rerepresent_wait_ms).then((function (latest) {
+squint_core.swap_BANG_(state, squint_core.assoc, "rerepresent-waiting", false);
+requests.send_now_BANG_(requests.with_settings(({"type": "rerepresent", "node": node_4, "kind": shown_5, "text": text_3}), latest));
+clear_box_BANG__9();
+return render_BANG_();
+
+}));
 
 break;
 default:
-requests.add_draft_BANG_(with_settings_6(({"type": kind_2, "node": node_4, "text": text_3})))};
+const id_14 = requests.add_draft_BANG_(requests.with_settings(({"type": kind_2, "node": node_4, "text": text_3}), settings_7));
+clear_box_BANG__9();
+settled_8(null).then((function (latest) {
+if (!squint_core._EQ_(latest, settings_7)) {
+requests.set_draft_settings_BANG_(id_14, latest);
+return render_BANG_();
+};
+
+}))};
 squint_core.swap_BANG_(state, squint_core.assoc, "without-settings", false);
-box_1.value = "";
-st.store_BANG_("composer", "");
 return render_BANG_();
 };
 
@@ -452,4 +482,4 @@ return setInterval(poll_BANG_, poll_ms);
 };
 start_BANG_();
 
-export { poll_ms, actions, poll_BANG_, start_BANG_ }
+export { poll_ms, rerepresent_wait_ms, actions, poll_BANG_, start_BANG_ }
